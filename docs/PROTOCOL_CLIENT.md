@@ -18,6 +18,19 @@ The Android app downloads the public catalog from:
 
 Unknown optional JSON fields are retained in the raw catalog and ignored by this validation layer. No remote field is executed.
 
+## Endpoint descriptors
+
+`ProtocolEndpointCatalog` converts the validated catalog's endpoint array into typed descriptors:
+
+- Endpoint IDs must be unique and match the built-in identifier format.
+- Only GET and POST are accepted as method values.
+- Each endpoint must use either an absolute URL or a known `baseUrlId` plus a safe path.
+- Query definitions remain JSON data; they are not evaluated.
+- Pagination is accepted only for `Pages.Next` with a maximum of 100 pages and mandatory same-origin, same-path, HTTPS, and loop-detection restrictions.
+- Unsupported methods, malformed endpoint definitions, duplicate IDs, unsafe paths, and relaxed pagination policies are rejected.
+
+These descriptors are inert metadata. They do not construct requests, resolve arbitrary URLs, or execute remote instructions. A later request engine must independently enforce host, redirect, cookie, and pagination policies.
+
 ## HTTP transport tests
 
 MockWebServer tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added typed, non-executable endpoint descriptors for validated protocol catalog entries, with strict method, path, identifier, and pagination checks.
+- Added unit tests for endpoint descriptor parsing and rejection of unsupported catalog instructions.
 - Added bounded streaming reads and MockWebServer tests for the protocol catalog HTTP transport.
 - Added the Android protocol catalog client with ETag/304 support, compatibility validation, trusted URL checks, and an app-private cache.
 - Added unit tests for catalog validation and refresh behavior.
