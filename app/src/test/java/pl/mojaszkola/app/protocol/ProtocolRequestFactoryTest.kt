@@ -48,7 +48,7 @@ class ProtocolRequestFactoryTest {
     }
 
     @Test
-    fun rejectsPostUntilBodyContractIsImplemented() {
+    fun rejectsPostUntilDedicatedBodyContractIsUsed() {
         val catalog = validator.validate(catalogJson())
         val endpoints = ProtocolEndpointCatalog.from(catalog)
         val factory = ProtocolRequestFactory(

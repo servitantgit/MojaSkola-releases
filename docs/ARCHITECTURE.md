@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, safe endpoint URL resolution, and bounded GET request construction are implemented. Librus authentication and personal-data modules are not implemented yet.
+Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, safe endpoint URL resolution, bounded GET request construction/execution, and a dedicated OAuth login request builder are implemented. Authentication execution, session cookies, and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -31,7 +31,9 @@ The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The co
 
 The protocol layer currently converts validated endpoint entries into typed, inert descriptors. It accepts only the built-in GET and POST method enum, validates endpoint identifiers and path forms, and supports only the catalog's constrained `Pages.Next` pagination policy. The parser does not resolve URLs or execute remote instructions.
 
-`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` uses it to construct GET requests with a fixed JSON Accept header. POST endpoints are rejected until their body contracts are modeled. `ProtocolHttpExecutor` executes only bodyless GET requests to trusted HTTPS Librus hosts. It rejects all headers except the fixed JSON Accept header, disables automatic redirects and cookies, and caps response bodies at 2 MiB. It does not implement authentication or session handling. Call it off the main thread.
+`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`.
+
+`ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header and continues to reject POST. `ProtocolAuthenticationRequestFactory` is a separate, narrowly scoped exception for the single `oauth-login` endpoint: it verifies the expected Librus host, path, and client ID, then places device-entered credentials only in an `application/x-www-form-urlencoded` body. It does not execute the request or persist credentials. `ProtocolHttpExecutor` still executes only bodyless GET requests. Authentication execution, cookie handling, and manual redirect validation must be implemented together before this login request can be sent.
 
 Recommended technologies:
 
@@ -99,7 +101,8 @@ Do not run frequent automated logins against the upstream service.
 - [x] Application-scoped dependency container added without automatic network activity.
 - [x] Validated endpoint definitions converted into typed, non-executable descriptors with focused unit tests.
 - [x] Safe endpoint URL resolution added with declared-parameter allowlists and trusted-host revalidation.
-- [x] Bounded GET request construction added; POST remains blocked until body contracts are modeled.
+- [x] Bounded GET request construction added; general POST remains blocked.
 - [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
-- [ ] Direct upstream authentication and transport.
+- [x] Dedicated, non-executing OAuth login form request builder added with fixed endpoint validation.
+- [ ] Authentication execution, manual redirects, and trusted session-cookie handling.
 - [ ] Local persistence and first data modules.

@@ -39,11 +39,23 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 - The final URL is rechecked for HTTPS, an allowed `librus.pl` host, the default port, and absence of URL credentials or fragments.
 - Unknown endpoint IDs, missing/extra path parameters, and undeclared query parameters are rejected.
 
-The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` builds an OkHttp GET request from a known endpoint and its validated URL. It adds only the fixed `Accept: application/json` header, does not attach cookies or credentials, and does not execute the request. POST is rejected until the catalog's body contract can be modeled and validated. Redirect handling, session handling, and pagination remain separate components.
+The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` builds an OkHttp GET request from a known endpoint and its validated URL. It adds only the fixed JSON Accept header, does not attach cookies or credentials, and does not execute the request. General POST endpoints remain rejected.
+
+## Dedicated OAuth login request
+
+`ProtocolAuthenticationRequestFactory` is a separate, narrow builder for the one observed `oauth-login` contract:
+
+- Requires non-empty device-entered login and password.
+- Requires the endpoint ID `oauth-login`, method POST, exact `api.librus.pl` host, `/OAuth/Authorization` path, and `client_id=46`.
+- Encodes `action=login`, `login`, and `pass` as form fields using OkHttp `FormBody`.
+- Adds only the fixed Accept, X-Requested-With, Origin, and Referer headers.
+- Does not execute the request, store credentials, add cookies, or expose credential values through catalog data.
+
+This is request construction only. `ProtocolHttpExecutor` intentionally still rejects POST and does not support session cookies. Authentication cannot be attempted until the separate authentication transport implements POST execution, cookie capture, and manually validated redirects as one tested flow.
 
 ## HTTP transport tests
 
-MockWebServer tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses.
+Catalog transport tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses. Protocol HTTP executor unit tests cover rejection of untrusted URLs, credential-bearing headers, unsupported methods, and unsupported headers before network access.
 
 ## Application integration
 
