@@ -4,7 +4,17 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The repository is being initialized. The Android application and protocol engine are not implemented yet.
+The Android Gradle project and CI baseline are initialized. The protocol catalog client, Android protocol engine, and school-data modules are not implemented yet.
+
+## Build
+
+The repository includes the Gradle Wrapper. With JDK 17 installed, build and run unit tests using:
+
+```sh
+./gradlew assembleDebug testDebugUnitTest
+```
+
+On Windows, use `gradlew.bat assembleDebug testDebugUnitTest`.
 
 ## Architecture
 

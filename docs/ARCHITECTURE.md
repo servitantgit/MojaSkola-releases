@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: approved direction; Android implementation has not started.
+Status: Android project scaffold and CI baseline are in place; application features are not implemented yet.
 
 ## Product
 
@@ -86,8 +86,9 @@ Do not run frequent automated logins against the upstream service.
 ## Current status
 
 - [x] Repository created.
-- [x] Initial project README added.
-- [ ] Android Gradle project and CI baseline.
+- [x] Initial project README and architecture documented.
+- [x] Android Gradle scaffold and CI workflow added.
+- [x] Gradle Wrapper added for Gradle 9.8.2.
 - [ ] Protocol catalog client and Kotlin engine.
 - [ ] Direct upstream authentication and transport.
 - [ ] Local persistence and first data modules.
