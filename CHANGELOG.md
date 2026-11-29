@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added safe URL resolution for catalog endpoints, with encoded path parameters, declared query-parameter allowlists, and trusted-host revalidation.
+- Added unit tests for endpoint URL resolution and rejection of undeclared parameters.
 - Added typed, non-executable endpoint descriptors for validated protocol catalog entries, with strict method, path, identifier, and pagination checks.
 - Added unit tests for endpoint descriptor parsing and rejection of unsupported catalog instructions.
 - Added bounded streaming reads and MockWebServer tests for the protocol catalog HTTP transport.

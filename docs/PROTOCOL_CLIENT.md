@@ -29,7 +29,17 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 - Pagination is accepted only for `Pages.Next` with a maximum of 100 pages and mandatory same-origin, same-path, HTTPS, and loop-detection restrictions.
 - Unsupported methods, malformed endpoint definitions, duplicate IDs, unsafe paths, and relaxed pagination policies are rejected.
 
-These descriptors are inert metadata. They do not construct requests, resolve arbitrary URLs, or execute remote instructions. A later request engine must independently enforce host, redirect, cookie, and pagination policies.
+## URL resolution
+
+`ProtocolUrlResolver` resolves a known endpoint ID without sending a request:
+
+- Absolute endpoint URLs are used as supplied by the validated catalog; relative endpoints are resolved against their declared catalog base URL.
+- Path placeholders must be supplied exactly, and each value is encoded as one path segment rather than interpreted as a path.
+- Query parameters are accepted only when their names are declared as string-valued fields in that endpoint's query definition.
+- The final URL is rechecked for HTTPS, an allowed `librus.pl` host, the default port, and absence of URL credentials or fragments.
+- Unknown endpoint IDs, missing/extra path parameters, and undeclared query parameters are rejected.
+
+The resolver returns an OkHttp `HttpUrl`. It does not construct or execute an HTTP request, attach cookies, or add credentials. Request execution, redirects, session handling, and pagination are separate future components.
 
 ## HTTP transport tests
 
