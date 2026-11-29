@@ -113,7 +113,7 @@ class ProtocolEndpointCatalog private constructor(
         private val ENDPOINT_ID = Regex("^[a-z0-9][a-z0-9-]{0,63}$")
 
         private fun isSafePath(path: String): Boolean {
-            if (!path.startsWith("/") || path.startsWith("//") || '\\' in path ||
+            if (!path.startsWith("/") || path.startsWith("//") || path.any { it.code == 92 } ||
                 '?' in path || '#' in path || '%' in path
             ) return false
             return path.split('/').none { it == "." || it == ".." }
