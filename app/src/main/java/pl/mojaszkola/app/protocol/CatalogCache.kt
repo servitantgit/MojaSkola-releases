@@ -42,7 +42,7 @@ class FileCatalogCache(private val file: File) : CatalogCache {
         val envelope = JsonObject(
             mapOf(
                 "body" to JsonPrimitive(catalog.body),
-                "etag" to (catalog.etag?.let(::JsonPrimitive) ?: kotlinx.serialization.json.JsonNull)
+                "etag" to (catalog.etag?.let { JsonPrimitive(it) } ?: kotlinx.serialization.json.JsonNull)
             )
         ).toString()
         val temporary = File(file.parentFile, file.name + ".tmp")
