@@ -17,7 +17,7 @@ class ProtocolCatalogRepository(
     fun refresh(): CatalogLoadResult {
         val cached = readValidCache()
         val response = try {
-            transport.fetch(cached?.etag)
+            transport.fetch(cached?.second)
         } catch (_: IOException) {
             return cached?.let {
                 CatalogLoadResult.Cached(it.first, "Network unavailable; using the last valid catalog")
