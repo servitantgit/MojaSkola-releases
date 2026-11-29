@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, and safe endpoint URL resolution are implemented. Librus authentication and personal-data modules are not implemented yet.
+Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, safe endpoint URL resolution, and bounded GET request construction are implemented. Librus authentication and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -31,7 +31,7 @@ The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The co
 
 The protocol layer currently converts validated endpoint entries into typed, inert descriptors. It accepts only the built-in GET and POST method enum, validates endpoint identifiers and path forms, and supports only the catalog's constrained `Pages.Next` pagination policy. The parser does not resolve URLs or execute remote instructions.
 
-`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl` only: it does not create or execute requests, attach cookies, or add credentials. Authentication, request execution, redirects, and pagination remain separate future responsibilities.
+`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` uses it to construct GET requests with a fixed JSON Accept header. POST endpoints are rejected until their body contracts are modeled. The factory does not execute requests or attach cookies or credentials. Authentication, request execution, redirects, and pagination remain separate responsibilities.
 
 Recommended technologies:
 
@@ -99,6 +99,7 @@ Do not run frequent automated logins against the upstream service.
 - [x] Application-scoped dependency container added without automatic network activity.
 - [x] Validated endpoint definitions converted into typed, non-executable descriptors with focused unit tests.
 - [x] Safe endpoint URL resolution added with declared-parameter allowlists and trusted-host revalidation.
+- [x] Bounded GET request construction added; POST remains blocked until body contracts are modeled.
 - [ ] Bounded HTTP request execution engine.
 - [ ] Direct upstream authentication and transport.
 - [ ] Local persistence and first data modules.

@@ -39,7 +39,7 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 - The final URL is rechecked for HTTPS, an allowed `librus.pl` host, the default port, and absence of URL credentials or fragments.
 - Unknown endpoint IDs, missing/extra path parameters, and undeclared query parameters are rejected.
 
-The resolver returns an OkHttp `HttpUrl`. It does not construct or execute an HTTP request, attach cookies, or add credentials. Request execution, redirects, session handling, and pagination are separate future components.
+The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` builds an OkHttp GET request from a known endpoint and its validated URL. It adds only the fixed `Accept: application/json` header, does not attach cookies or credentials, and does not execute the request. POST is rejected until the catalog's body contract can be modeled and validated. Redirect handling, session handling, and pagination remain separate components.
 
 ## HTTP transport tests
 
@@ -58,3 +58,7 @@ This client only downloads and validates the protocol description. It does not a
 ## Calling the repository
 
 Call `ProtocolCatalogRepository.refresh()` from a background dispatcher or worker. It performs a synchronous OkHttp request and must not run on the Android main thread.
+
+## Bounded request construction
+
+`ProtocolRequestFactory` currently supports GET endpoints only. It rejects POST endpoints rather than constructing an empty or guessed request body. The caller may supply path and query values, which are validated by `ProtocolUrlResolver`. The resulting request has a fixed JSON Accept header and no Cookie, Authorization, or Proxy-Authorization header. Creating a request does not perform network I/O.

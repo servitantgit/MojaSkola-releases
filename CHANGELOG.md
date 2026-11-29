@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added bounded GET request construction from validated protocol endpoint descriptors. POST requests remain blocked until request-body contracts are modeled.
+
 - Added safe URL resolution for catalog endpoints, with encoded path parameters, declared query-parameter allowlists, and trusted-host revalidation.
 - Added unit tests for endpoint URL resolution and rejection of undeclared parameters.
 - Added typed, non-executable endpoint descriptors for validated protocol catalog entries, with strict method, path, identifier, and pagination checks.
