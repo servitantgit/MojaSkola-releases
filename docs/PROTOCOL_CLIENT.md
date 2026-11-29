@@ -22,6 +22,12 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 
 MockWebServer tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses.
 
+## Application integration
+
+`MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily constructs the catalog repository and stores its cache under the app-private files directory at `protocol/catalog-cache.json`.
+
+Creating the container does not contact FSC. The app must explicitly request a refresh from a background dispatcher or worker. This avoids doing synchronous network work during application startup or on the main thread.
+
 ## Boundaries
 
 This client only downloads and validates the protocol description. It does not authenticate to Librus, send credentials, create a Librus session, or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
@@ -29,9 +35,3 @@ This client only downloads and validates the protocol description. It does not a
 ## Calling the repository
 
 Call `ProtocolCatalogRepository.refresh()` from a background dispatcher or worker. It performs a synchronous OkHttp request and must not run on the Android main thread.
-
-The app-private cache can be created with:
-
-```kotlin
-FileCatalogCache(File(context.filesDir, "protocol/catalog-cache.json"))
-```

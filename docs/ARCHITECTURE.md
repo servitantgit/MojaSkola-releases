@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold is in place. The protocol catalog client and validation layer are implemented; Librus authentication and personal-data modules are not implemented yet.
+Status: Android project scaffold, application-scoped dependency container, and protocol catalog client/validation layer are implemented. Librus authentication and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -26,6 +26,8 @@ Logical boundaries (not necessarily separate Gradle modules):
 - `domain`: stable models and normalization rules.
 - `data`: repositories, Room persistence, refresh orchestration, and cache status.
 - `app`: Compose UI, navigation, localization, and themes.
+
+The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily provides `ProtocolCatalogRepository` with the app-private file cache. Container creation does not trigger a network request. Call `refresh()` only from a background dispatcher or worker, never from the Android main thread.
 
 Recommended technologies:
 
@@ -90,5 +92,6 @@ Do not run frequent automated logins against the upstream service.
 - [x] Android Gradle scaffold and CI workflow added.
 - [x] Gradle Wrapper added for Gradle 9.8.2.
 - [x] Protocol catalog download, ETag handling, validation, compatibility checks, and app-private cache added.
+- [x] Application-scoped dependency container added without automatic network activity.
 - [ ] Direct upstream authentication and transport.
 - [ ] Local persistence and first data modules.
