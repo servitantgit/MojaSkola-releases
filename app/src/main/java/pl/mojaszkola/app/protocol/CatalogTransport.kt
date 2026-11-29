@@ -3,6 +3,7 @@ package pl.mojaszkola.app.protocol
 import java.io.IOException
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okio.Buffer
 
 data class CatalogHttpResponse(
     val statusCode: Int,
@@ -35,11 +36,17 @@ class OkHttpCatalogTransport(
                 if (declaredLength > MAX_CATALOG_BYTES) {
                     throw IOException("Catalog response is too large")
                 }
-                responseBody.string().also {
-                    if (it.toByteArray(Charsets.UTF_8).size > MAX_CATALOG_BYTES) {
-                        throw IOException("Catalog response is too large")
-                    }
+
+                val buffer = Buffer()
+                val source = responseBody.source()
+                while (buffer.size <= MAX_CATALOG_BYTES.toLong()) {
+                    val remaining = MAX_CATALOG_BYTES.toLong() + 1 - buffer.size
+                    if (source.read(buffer, remaining) == -1L) break
                 }
+                if (buffer.size > MAX_CATALOG_BYTES) {
+                    throw IOException("Catalog response is too large")
+                }
+                buffer.readByteArray().toString(Charsets.UTF_8)
             } else {
                 null
             }

@@ -9,7 +9,7 @@ The Android app downloads the public catalog from:
 - Uses HTTPS and OkHttp with automatic redirects disabled.
 - Sends `If-None-Match` when a valid cached ETag exists.
 - Handles HTTP 200 and 304 explicitly. A 304 without a valid local catalog is an error.
-- Limits the downloaded response to 1 MiB.
+- Limits the downloaded response to 1 MiB. The transport rejects a declared oversized body before reading and caps streaming reads at 1 MiB + 1 byte when the response length is unknown.
 - Parses JSON and validates the catalog format, protocol identifier, semantic versions, engine API level, security flags, base URLs, and endpoint destinations.
 - Accepts only HTTPS URLs on `librus.pl` or its subdomains, without URL credentials or non-default ports.
 - Rejects catalogs that require a newer engine or declare executable/remote-code support.
@@ -17,6 +17,10 @@ The Android app downloads the public catalog from:
 - Preserves the last valid catalog when refresh fails or a new catalog is invalid.
 
 Unknown optional JSON fields are retained in the raw catalog and ignored by this validation layer. No remote field is executed.
+
+## HTTP transport tests
+
+MockWebServer tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses.
 
 ## Boundaries
 
