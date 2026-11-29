@@ -20,14 +20,14 @@ class ProtocolCatalogValidatorTest {
     @Test
     fun rejectsUnsupportedCatalogFormat() {
         assertThrows(CatalogValidationException::class.java) {
-            validator.validate(validCatalog().replace("\"catalogFormatVersion\":\"1.0\"", "\"catalogFormatVersion\":\"2.0\""))
+            validator.validate(validCatalog().replace("\"catalogFormatVersion\": \"1.0\"", "\"catalogFormatVersion\": \"2.0\""))
         }
     }
 
     @Test
     fun rejectsCatalogRequiringNewerEngine() {
         assertThrows(CatalogValidationException::class.java) {
-            validator.validate(validCatalog().replace("\"minimumEngineVersion\":\"1.0.0\"", "\"minimumEngineVersion\":\"1.0.1\""))
+            validator.validate(validCatalog().replace("\"minimumEngineVersion\": \"1.0.0\"", "\"minimumEngineVersion\": \"1.0.1\""))
         }
     }
 
@@ -41,7 +41,7 @@ class ProtocolCatalogValidatorTest {
     @Test
     fun rejectsExecutableCatalogFlag() {
         assertThrows(CatalogValidationException::class.java) {
-            validator.validate(validCatalog().replace("\"arbitraryRemoteCode\":false", "\"arbitraryRemoteCode\":true"))
+            validator.validate(validCatalog().replace("\"arbitraryRemoteCode\": false", "\"arbitraryRemoteCode\": true"))
         }
     }
 
