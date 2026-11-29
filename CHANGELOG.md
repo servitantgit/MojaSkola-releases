@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a bounded upstream HTTP executor for credential-free GET requests, with trusted-host checks, redirects/cookies disabled, and a 2 MiB response limit.
+
 - Added bounded GET request construction from validated protocol endpoint descriptors. POST requests remain blocked until request-body contracts are modeled.
 
 - Added safe URL resolution for catalog endpoints, with encoded path parameters, declared query-parameter allowlists, and trusted-host revalidation.

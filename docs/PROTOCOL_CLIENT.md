@@ -62,3 +62,7 @@ Call `ProtocolCatalogRepository.refresh()` from a background dispatcher or worke
 ## Bounded request construction
 
 `ProtocolRequestFactory` currently supports GET endpoints only. It rejects POST endpoints rather than constructing an empty or guessed request body. The caller may supply path and query values, which are validated by `ProtocolUrlResolver`. The resulting request has a fixed JSON Accept header and no Cookie, Authorization, or Proxy-Authorization header. Creating a request does not perform network I/O.
+
+## Bounded upstream HTTP execution
+
+`ProtocolHttpExecutor` executes requests produced by the bounded request layer. It accepts only bodyless GET requests to HTTPS `librus.pl` hosts on the default port. The only permitted request header is `Accept: application/json`. Automatic redirects and cookies are disabled, and response bodies are capped at 2 MiB. The executor returns the status, bounded body, content type, Location, and ETag without following redirects or interpreting response content. It does not authenticate or attach session credentials. Execute it only from a background dispatcher or worker.

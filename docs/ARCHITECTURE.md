@@ -31,7 +31,7 @@ The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The co
 
 The protocol layer currently converts validated endpoint entries into typed, inert descriptors. It accepts only the built-in GET and POST method enum, validates endpoint identifiers and path forms, and supports only the catalog's constrained `Pages.Next` pagination policy. The parser does not resolve URLs or execute remote instructions.
 
-`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` uses it to construct GET requests with a fixed JSON Accept header. POST endpoints are rejected until their body contracts are modeled. The factory does not execute requests or attach cookies or credentials. Authentication, request execution, redirects, and pagination remain separate responsibilities.
+`ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` uses it to construct GET requests with a fixed JSON Accept header. POST endpoints are rejected until their body contracts are modeled. `ProtocolHttpExecutor` executes only bodyless GET requests to trusted HTTPS Librus hosts. It rejects all headers except the fixed JSON Accept header, disables automatic redirects and cookies, and caps response bodies at 2 MiB. It does not implement authentication or session handling. Call it off the main thread.
 
 Recommended technologies:
 
@@ -100,6 +100,6 @@ Do not run frequent automated logins against the upstream service.
 - [x] Validated endpoint definitions converted into typed, non-executable descriptors with focused unit tests.
 - [x] Safe endpoint URL resolution added with declared-parameter allowlists and trusted-host revalidation.
 - [x] Bounded GET request construction added; POST remains blocked until body contracts are modeled.
-- [ ] Bounded HTTP request execution engine.
+- [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
 - [ ] Direct upstream authentication and transport.
 - [ ] Local persistence and first data modules.
