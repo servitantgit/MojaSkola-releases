@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold and CI baseline are in place; application features are not implemented yet.
+Status: Android project scaffold is in place. The protocol catalog client and validation layer are implemented; Librus authentication and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -19,7 +19,7 @@ The first milestone is a private, read-only client for school information. The i
 
 ## Runtime architecture
 
-Logical boundaries (not necessarily separate Gradle modules at the beginning):
+Logical boundaries (not necessarily separate Gradle modules):
 
 - `protocol`: catalog download, schema/version validation, compatibility checks, and declarative interpretation.
 - `transport`: HTTPS, cookie handling, redirect policy, OAuth/session flow, trusted-host enforcement.
@@ -89,6 +89,6 @@ Do not run frequent automated logins against the upstream service.
 - [x] Initial project README and architecture documented.
 - [x] Android Gradle scaffold and CI workflow added.
 - [x] Gradle Wrapper added for Gradle 9.8.2.
-- [ ] Protocol catalog client and Kotlin engine.
+- [x] Protocol catalog download, ETag handling, validation, compatibility checks, and app-private cache added.
 - [ ] Direct upstream authentication and transport.
 - [ ] Local persistence and first data modules.

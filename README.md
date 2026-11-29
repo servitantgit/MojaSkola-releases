@@ -4,7 +4,7 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The Android Gradle project and CI baseline are initialized. The protocol catalog client, Android protocol engine, and school-data modules are not implemented yet.
+The Android project and Gradle Wrapper are initialized. The app now contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. Librus authentication and personal-data modules are not implemented yet.
 
 ## Build
 
@@ -16,12 +16,12 @@ The repository includes the Gradle Wrapper. With JDK 17 installed, build and run
 
 On Windows, use `gradlew.bat assembleDebug testDebugUnitTest`.
 
-## Architecture
+## Privacy and architecture
 
 - The Android app communicates directly with the school platform.
 - The FSC service provides only a public, versioned, declarative protocol catalog.
 - Credentials, session cookies, tokens, and personal school data stay on the device.
-- The app uses a local database for cached data and offline viewing.
+- The catalog client validates versions and trusted HTTPS destinations and stores the last valid catalog locally.
 - The remote catalog is data, never executable code.
 
-See [the architecture document](docs/ARCHITECTURE.md) for the approved boundaries and implementation plan.
+See [the architecture document](docs/ARCHITECTURE.md) and [protocol client notes](docs/PROTOCOL_CLIENT.md).
