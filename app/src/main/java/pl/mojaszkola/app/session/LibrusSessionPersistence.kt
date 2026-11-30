@@ -25,8 +25,8 @@ class LibrusSessionPersistence(
      * incomplete snapshots are discarded rather than partially installed.
      */
     fun restoreSession(gatewayUrl: HttpUrl): Boolean {
-        val snapshot = store.load() ?: return false
         return try {
+            val snapshot = store.load() ?: return false
             val cookies = codec.decode(snapshot)
             cookieJar.restoreCookies(cookies)
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
