@@ -36,7 +36,7 @@ class LibrusAuthenticationTransportTest {
             .build()
 
         server = MockWebServer()
-        server.useHttps(serverCertificates.sslSocketFactory(), false)
+        server.useHttps(serverCertificates.sslSocketFactory())
         server.start(443)
 
         val client = OkHttpClient.Builder()
