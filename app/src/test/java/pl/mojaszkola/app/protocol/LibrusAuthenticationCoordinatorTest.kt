@@ -58,16 +58,17 @@ class LibrusAuthenticationCoordinatorTest {
     @Test
     fun doesNotPersistWhenLoginActionFails() {
         val jar = LibrusCookieJar()
+        val sessionPersistence = persistence(jar)
         val coordinator = LibrusAuthenticationCoordinator(
             loadCatalog = { CatalogLoadResult.Updated(catalog, cached = false) },
             loginAction = { _, _, _ -> throw LibrusSessionNotEstablishedException(401) },
-            sessionPersistence = persistence(jar)
+            sessionPersistence = sessionPersistence
         )
 
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
             coordinator.login("synthetic-user", "synthetic-password")
         }
-        assertFalse(persistence(jar).restoreSession(gateway))
+        assertFalse(sessionPersistence.restoreSession(gateway))
         assertEquals(0, jar.storedCookieCount())
     }
 
