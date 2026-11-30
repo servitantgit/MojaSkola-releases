@@ -125,10 +125,11 @@ Do not run frequent automated logins against the upstream service.
 - [x] Initial Compose login UI connected to the application authentication coordinator.
 - [x] Automatic local restoration of the encrypted session snapshot during app startup, with explicit local-only status and logout.
 - [x] Startup validation of restored sessions through the protected `Users` gateway collection, with conservative expiry and offline handling.
+- [x] Current-user profile repository connected to the application container and Compose authenticated screen; profile response remains in memory only.
 - [ ] Personal-data modules.
 - [ ] First personal-data modules and local persistence.
 
 
 ## Current-user profile
 
-`LibrusProfileRepository` reads the catalog-declared `me` endpoint through `ProtocolRequestFactory` and `LibrusAuthenticationTransport`. It parses the Gateway API 2.0 `Me` envelope into `Account`, `User`, nullable `Class`, and primitive `Refresh` fields. `Account`, `User`, and `Class` remain JSON objects because the upstream Gateway API schema treats their properties as open records; the client does not invent display-name, class-name, or school-name mappings. The repository returns explicit unauthorized, unavailable, and unknown outcomes and does not persist or log personal data. Profile UI and local caching are not yet implemented.
+`LibrusProfileRepository` reads the catalog-declared `me` endpoint through `ProtocolRequestFactory` and `LibrusAuthenticationTransport`. It parses the Gateway API 2.0 `Me` envelope into `Account`, `User`, nullable `Class`, and primitive `Refresh` fields. `Account`, `User`, and `Class` remain JSON objects because the upstream Gateway API schema treats their properties as open records; the client does not invent display-name, class-name, or school-name mappings. The repository returns explicit unauthorized, unavailable, and unknown outcomes and does not persist or log personal data. The repository is wired to the app-scoped cookie jar and is invoked after a validated startup session or a successful login. The current UI reports profile retrieval status only; it deliberately does not render undocumented inner fields. Profile data remains in memory and is not cached.

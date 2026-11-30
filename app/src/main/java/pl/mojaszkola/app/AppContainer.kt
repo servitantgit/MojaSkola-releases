@@ -7,6 +7,8 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusCookieJar
 import pl.mojaszkola.app.protocol.LibrusLoginClient
+import pl.mojaszkola.app.protocol.LibrusProfileRepository
+import pl.mojaszkola.app.protocol.LibrusProfileResult
 import pl.mojaszkola.app.protocol.LibrusSessionValidator
 import pl.mojaszkola.app.protocol.OkHttpCatalogTransport
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
@@ -47,6 +49,25 @@ class AppContainer(
             codec = LibrusCookieSnapshotCodec(),
             cookieJar = librusCookieJar
         )
+    }
+
+
+    /** Loads the current profile with the same app-scoped authenticated cookie jar. */
+    fun loadLibrusProfile(): LibrusProfileResult {
+        val catalog = when (val result = protocolCatalogRepository.refresh()) {
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusProfileResult.Unavailable
+        }
+        return try {
+            val endpoints = ProtocolEndpointCatalog.from(catalog)
+            val resolver = ProtocolUrlResolver(catalog, endpoints)
+            val factory = ProtocolRequestFactory(endpoints, resolver)
+            LibrusProfileRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+        } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
+            LibrusProfileResult.Unknown
+        }
     }
 
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {

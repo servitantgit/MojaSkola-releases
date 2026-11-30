@@ -77,3 +77,8 @@ The validator reads only enough structure to establish that the protected direct
 ## Current-user profile response
 
 `LibrusProfileRepository` uses the declared `me` endpoint and the authenticated cookie transport. The supported response shape is `{ "Me": { "Account": { ... }, "Class": { ... } | null, "Refresh": boolean | number | string, "User": { ... } } }`. `Account`, `User`, and `Class` are retained as JSON objects without guessing undocumented inner fields. HTTP 401 is unauthorized; IO/5xx are unavailable; malformed or unsupported response bodies remain unknown. Profile data is held only in memory and is not logged or persisted.
+
+
+## Profile integration
+
+After a successful login or a restored session that has been validated by the protected `me` endpoint, the Compose screen requests the current profile on `Dispatchers.IO`. `AppContainer.loadLibrusProfile()` refreshes or reuses the validated protocol catalog, builds the declared `me` request, and executes it through the same application-scoped cookie jar and bounded authentication transport. The UI displays only a generic result state and does not render undocumented account/user fields or raw JSON. HTTP 401 triggers local logout; unavailable and unknown outcomes preserve the saved session. The response is held in memory only; local profile caching is not implemented.
