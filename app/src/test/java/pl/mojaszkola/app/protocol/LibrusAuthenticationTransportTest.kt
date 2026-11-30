@@ -5,6 +5,7 @@ import java.net.InetAddress
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Dns
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -141,7 +142,7 @@ class LibrusAuthenticationTransportTest {
     @Test
     fun redirectRequestUsesGetAndDoesNotForwardOriginalHeadersOrBody() {
         val redirected = transport.createRedirectRequest(
-            "https://synergia.librus.pl/gateway/".toHttpUrlCompat()
+            "https://synergia.librus.pl/gateway/".toHttpUrl()
         )
 
         assertEquals("GET", redirected.method)
