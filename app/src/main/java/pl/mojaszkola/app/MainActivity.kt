@@ -100,7 +100,10 @@ private fun MojaSzkolaApp(
                         authenticated = false
                         scope.launch { onLogout() }
                     }
-                    if (profileAuthorized) loadClass(onLoadClass) { classStatus = it }
+                    if (profileAuthorized) loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                        authenticated = false
+                        scope.launch { onLogout() }
+                    }
                 }
                 SessionRestoreResult.RestoredLocally -> {
                     authenticated = true
@@ -219,7 +222,10 @@ private fun MojaSzkolaApp(
                                             authenticated = false
                                             scope.launch { onLogout() }
                                         }
-                                        if (profileAuthorized) loadClass(onLoadClass) { classStatus = it }
+                                        if (profileAuthorized) loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                                            authenticated = false
+                                            scope.launch { onLogout() }
+                                        }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: LibrusLoginRejectedException) {
@@ -282,11 +288,16 @@ private suspend fun loadProfile(
 
 private suspend fun loadClass(
     onLoadClass: suspend () -> LibrusClassResult,
-    onStatus: (String) -> Unit
+    onLoading: (Boolean) -> Unit,
+    onStatus: (String) -> Unit,
+    onUnauthorized: () -> Unit
 ) {
+    onLoading(true)
     try {
+        val result = onLoadClass()
+        if (result == LibrusClassResult.Unauthorized) onUnauthorized()
         onStatus(
-            when (onLoadClass()) {
+            when (result) {
                 is LibrusClassResult.Success -> "Метадані класу Librus отримано."
                 LibrusClassResult.Unauthorized -> "Сесія Librus завершилася. Потрібно увійти знову."
                 LibrusClassResult.Unavailable -> "Дані класу тимчасово недоступні."
@@ -297,5 +308,7 @@ private suspend fun loadClass(
         throw cancelled
     } catch (_: Exception) {
         onStatus("Не вдалося завантажити дані класу Librus.")
+    } finally {
+        onLoading(false)
     }
 }
