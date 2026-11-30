@@ -42,8 +42,9 @@ class LibrusClassRepository(
             response.statusCode in 500..599 -> LibrusClassResult.Unavailable
             response.statusCode !in 200..299 -> LibrusClassResult.Unknown
             !isJson(response.contentType) -> LibrusClassResult.Unknown
-            else -> parseClass(response.body)?.let(LibrusClassResult::Success)
-                ?: LibrusClassResult.Unknown
+            else -> parseClass(response.body)?.let { fields ->
+                LibrusClassResult.Success(LibrusClassMetadata(fields))
+            } ?: LibrusClassResult.Unknown
         }
     }
 
