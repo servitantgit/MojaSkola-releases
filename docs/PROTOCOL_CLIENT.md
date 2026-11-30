@@ -32,7 +32,7 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 
 `LibrusLoginClient` coordinates that request with `LibrusAuthenticationTransport` and `LibrusLoginResponseParser`. It clears the in-memory cookie jar before an attempt, follows a validated JSON `goTo` destination when the transport has not already followed an HTTP redirect, and detects loops and excessive destination hops. A login is considered established only when the final response is successful and both required session cookies match the final URL. Credential rejection is surfaced as a distinct error; missing session cookies do not count as a successful login.
 
-The login client and transport do not persist credentials or cookies and are not yet connected to a login UI. The application does not currently initiate a login automatically.
+The login client and transport do not persist credentials or cookies and are not yet connected to a login UI. An application-scoped encrypted snapshot store now provides AES-256-GCM encryption with an Android Keystore key and private SharedPreferences storage. It is intentionally not called by the login flow yet: cookie snapshot serialization, validated restoration, and UI integration remain separate steps. The application does not currently initiate a login automatically.
 
 ## Authentication transport
 

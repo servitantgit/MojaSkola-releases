@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, redirect-aware authentication transport, and multi-step login orchestration are implemented. Persistent session storage and personal-data modules are not implemented yet.
+Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, redirect-aware authentication transport, and multi-step login orchestration are implemented. An AES-GCM encrypted session snapshot store backed by Android Keystore and private SharedPreferences is implemented; session serialization/restoration and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -115,6 +115,6 @@ Do not run frequent automated logins against the upstream service.
 - [x] Redirect-aware authentication HTTP transport with in-memory cookie integration.
 - [x] TLS-backed MockWebServer integration tests for redirects, cookie delivery, redirect limits, and response-size enforcement.
 - [x] Multi-step login orchestration with stale-cookie clearing, validated destination traversal, loop detection, and two-cookie session verification.
-- [ ] Persistent encrypted session storage.
+- [x] Encrypted session snapshot storage primitive backed by Android Keystore and private SharedPreferences.\n- [ ] Session snapshot codec, cookie restoration, and login-flow integration.
 - [ ] Login UI and application integration.
 - [ ] First personal-data modules and local persistence.
