@@ -64,6 +64,21 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun undecryptableSnapshotIsDiscardedWithoutKeepingMemoryCookies() {
+        val storage = MemoryStorage().apply { value = "corrupt-ciphertext" }
+        val store = EncryptedSessionStore(storage, object : SessionCipher {
+            override fun encrypt(plaintext: String): String = plaintext
+            override fun decrypt(ciphertext: String): String = error("synthetic decryption failure")
+        })
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+
+        assertFalse(persistence.restoreSession(gateway))
+        assertEquals(0, jar.storedCookieCount())
+        assertEquals(null, storage.value)
+    }
+
+    @Test
     fun clearRemovesPersistedAndInMemorySession() {
         val store = memoryStore()
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
