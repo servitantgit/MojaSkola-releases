@@ -51,11 +51,22 @@ The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` builds an OkH
 - Adds only the fixed Accept, X-Requested-With, Origin, and Referer headers.
 - Does not execute the request, store credentials, add cookies, or expose credential values through catalog data.
 
-This is request construction only. `ProtocolHttpExecutor` intentionally still rejects POST and does not support session cookies. Authentication cannot be attempted until the separate authentication transport implements POST execution, cookie capture, and manually validated redirects as one tested flow.
+## In-memory session cookies
+
+`LibrusCookieJar` implements OkHttp's `CookieJar` for the future authentication client:
+
+- Accepts cookies only from trusted HTTPS Librus hosts.
+- Rejects cookie domains outside `librus.pl`.
+- Uses OkHttp's native matching for domain, path, expiry, and Secure attributes rather than flattening cookies into a global name/value header.
+- Replaces cookies by their name/domain/path identity.
+- Exposes a session check that requires both `DZIENNIKSID` and `SDZIENNIKSID` to match the Synergia gateway URL.
+- Keeps cookies in memory only; persistent storage and authentication-client integration are not implemented.
+
+This cookie jar is not yet used to execute the OAuth login. `ProtocolHttpExecutor` remains credential-free, accepts only bodyless GET requests, and does not follow redirects.
 
 ## HTTP transport tests
 
-Catalog transport tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses. Protocol HTTP executor unit tests cover rejection of untrusted URLs, credential-bearing headers, unsupported methods, and unsupported headers before network access.
+Catalog transport tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses. Protocol HTTP executor unit tests cover rejection of untrusted URLs, credential-bearing headers, unsupported methods, and unsupported headers before network access. Cookie jar tests cover trusted-host boundaries, domain/path/Secure matching, required session cookie matching, replacement, and clearing.
 
 ## Application integration
 
@@ -65,7 +76,7 @@ Creating the container does not contact FSC. The app must explicitly request a r
 
 ## Boundaries
 
-This client only downloads and validates the protocol description. It does not authenticate to Librus, send credentials, create a Librus session, or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
+This client only downloads and validates the protocol description. It does not yet authenticate to Librus or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
 
 ## Calling the repository
 

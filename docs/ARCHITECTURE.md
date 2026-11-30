@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, safe endpoint URL resolution, bounded GET request construction/execution, and a dedicated OAuth login request builder are implemented. Authentication execution, session cookies, and personal-data modules are not implemented yet.
+Status: Android project scaffold, application-scoped dependency container, protocol catalog client/validation, inert endpoint descriptor parsing, safe endpoint URL resolution, bounded GET request construction/execution, dedicated OAuth login request construction, and an in-memory Librus cookie jar are implemented. Authentication orchestration, redirect handling, persistent session storage, and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -33,7 +33,11 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 
 `ProtocolUrlResolver` resolves a known endpoint ID using only catalog base URLs and the endpoint's declared path/query fields. Path placeholders are encoded as individual URL path segments. Query parameters not declared as string-valued fields for that endpoint are rejected. Resolved destinations are rechecked for HTTPS and the Librus host allowlist. The resolver returns an OkHttp `HttpUrl`.
 
-`ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header and continues to reject POST. `ProtocolAuthenticationRequestFactory` is a separate, narrowly scoped exception for the single `oauth-login` endpoint: it verifies the expected Librus host, path, and client ID, then places device-entered credentials only in an `application/x-www-form-urlencoded` body. It does not execute the request or persist credentials. `ProtocolHttpExecutor` still executes only bodyless GET requests. Authentication execution, cookie handling, and manual redirect validation must be implemented together before this login request can be sent.
+`ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header and continues to reject POST. `ProtocolAuthenticationRequestFactory` is a separate, narrowly scoped exception for the single `oauth-login` endpoint: it verifies the expected Librus host, path, and client ID, then places device-entered credentials only in an `application/x-www-form-urlencoded` body. It does not execute the request or persist credentials. `ProtocolHttpExecutor` still executes only bodyless GET requests.
+
+`LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes, and it rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the Synergia gateway URL. This jar does not persist cookies and is not yet connected to an authentication HTTP client.
+
+Authentication execution, manual redirect validation, and session-cookie transport must be implemented together before the login request can be sent.
 
 Recommended technologies:
 
@@ -103,6 +107,7 @@ Do not run frequent automated logins against the upstream service.
 - [x] Safe endpoint URL resolution added with declared-parameter allowlists and trusted-host revalidation.
 - [x] Bounded GET request construction added; general POST remains blocked.
 - [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
-- [x] Dedicated, non-executing OAuth login form request builder added with fixed endpoint validation.
-- [ ] Authentication execution, manual redirects, and trusted session-cookie handling.
-- [ ] Local persistence and first data modules.
+- [x] Dedicated, non-executing OAuth login request builder added with fixed endpoint validation.
+- [x] In-memory Librus cookie jar added with trusted-domain and native cookie-matching enforcement.
+- [ ] Authentication execution, manual redirects, and trusted session-cookie transport.
+- [ ] Persistent local session storage and first data modules.

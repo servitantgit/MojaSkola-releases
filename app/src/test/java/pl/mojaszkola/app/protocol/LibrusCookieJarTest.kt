@@ -1,0 +1,103 @@
+package pl.mojaszkola.app.protocol
+
+import okhttp3.Cookie
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibrusCookieJarTest {
+    private val jar = LibrusCookieJar()
+    private val apiUrl = "https://api.librus.pl/OAuth/Authorization".toHttpUrl()
+    private val gatewayUrl = "https://synergia.librus.pl/gateway/api/2.0/".toHttpUrl()
+    private val externalUrl = "https://example.com/".toHttpUrl()
+
+    @Test
+    fun storesOnlyCookiesFromTrustedLibrusHosts() {
+        jar.saveFromResponse(apiUrl, listOf(
+            cookie("state", "oauth-state", "librus.pl"),
+            cookie("foreign", "must-not-be-stored", "librus.pl")
+        ))
+        jar.saveFromResponse(externalUrl, listOf(
+            cookie("external", "must-not-be-stored", "example.com")
+        ))
+
+        assertEquals(2, jar.storedCookieCount())
+        assertTrue(jar.loadForRequest(externalUrl).isEmpty())
+    }
+
+    @Test
+    fun usesCookieDomainMatchingToPreventCrossHostLeakage() {
+        jar.saveFromResponse(apiUrl, listOf(
+            cookie("hostOnly", "api-only", "api.librus.pl", hostOnly = true),
+            cookie("shared", "librus-wide", "librus.pl")
+        ))
+
+        val gatewayCookies = jar.loadForRequest(gatewayUrl).associate { it.name to it.value }
+        assertFalse("hostOnly" in gatewayCookies)
+        assertEquals("librus-wide", gatewayCookies["shared"])
+
+        val apiCookies = jar.loadForRequest(apiUrl).associate { it.name to it.value }
+        assertEquals("api-only", apiCookies["hostOnly"])
+        assertEquals("librus-wide", apiCookies["shared"])
+    }
+
+    @Test
+    fun respectsCookiePathAndSecureAttributes() {
+        jar.saveFromResponse(apiUrl, listOf(
+            Cookie.Builder().name("oauth").value("path-bound")
+                .domain("api.librus.pl").path("/OAuth").secure().build(),
+            Cookie.Builder().name("plain").value("not-secure")
+                .domain("api.librus.pl").path("/").build()
+        ))
+
+        assertEquals(listOf("oauth"), jar.loadForRequest(apiUrl).map { it.name })
+        assertTrue(jar.loadForRequest("https://api.librus.pl/other".toHttpUrl()).isEmpty())
+    }
+
+    @Test
+    fun requiresBothSessionCookiesToMatchTheSynergiaHost() {
+        jar.saveFromResponse(apiUrl, listOf(
+            cookie("DZIENNIKSID", "session-a", "librus.pl"),
+            cookie("SDZIENNIKSID", "session-b", "librus.pl")
+        ))
+
+        assertTrue(jar.hasRequiredSessionCookies(gatewayUrl))
+        assertFalse(jar.hasRequiredSessionCookies(externalUrl))
+    }
+
+    @Test
+    fun doesNotAcceptSessionCookiesThatCannotReachSynergia() {
+        jar.saveFromResponse(apiUrl, listOf(
+            cookie("DZIENNIKSID", "session-a", "api.librus.pl", hostOnly = true),
+            cookie("SDZIENNIKSID", "session-b", "api.librus.pl", hostOnly = true)
+        ))
+
+        assertFalse(jar.hasRequiredSessionCookies(gatewayUrl))
+    }
+
+    @Test
+    fun replacesSameCookieIdentityAndCanClearSession() {
+        jar.saveFromResponse(apiUrl, listOf(cookie("state", "old", "librus.pl")))
+        jar.saveFromResponse(apiUrl, listOf(cookie("state", "new", "librus.pl")))
+
+        assertEquals(1, jar.storedCookieCount())
+        assertEquals("new", jar.loadForRequest(apiUrl).single().value)
+
+        jar.clear()
+        assertEquals(0, jar.storedCookieCount())
+        assertTrue(jar.loadForRequest(apiUrl).isEmpty())
+    }
+
+    private fun cookie(
+        name: String,
+        value: String,
+        domain: String,
+        hostOnly: Boolean = false
+    ): Cookie {
+        val builder = Cookie.Builder().name(name).value(value).path("/")
+        if (hostOnly) builder.hostOnlyDomain(domain) else builder.domain(domain)
+        return builder.secure().build()
+    }
+}

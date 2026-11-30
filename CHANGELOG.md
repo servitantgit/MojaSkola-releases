@@ -2,5 +2,5 @@
 
 ## Unreleased
 
-- Added a dedicated OAuth login request builder that validates the fixed Librus login endpoint and encodes credentials only as form-body fields. Request execution remains disabled until the cookie and redirect-aware authentication transport is implemented.
-- Added unit tests for login request shape, form encoding, empty credentials, and unexpected endpoint destinations.
+- Added an in-memory Librus cookie jar with trusted-host checks and OkHttp domain/path/expiry/Secure matching. Authentication execution and persistent cookie storage remain out of scope until the redirect-aware session transport is implemented.
+- Added focused cookie-jar tests for domain isolation, session cookie matching, and clearing.
