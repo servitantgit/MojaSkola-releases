@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, OAuth authentication transport, multi-step login orchestration, encrypted session persistence, and an initial Compose login screen are implemented. The application container connects the catalog repository, login client, shared cookie jar, and encrypted session persistence through an authentication coordinator. Network login runs on an IO dispatcher. Startup restoration of the encrypted cookie snapshot is integrated into the Compose launch flow. The startup flow now validates restored sessions through the protected `Users` gateway collection. A valid JSON collection response confirms the session; HTTP 401 expires and clears it. Network failures, HTTP 403, and unknown response shapes preserve the encrypted snapshot. Personal-data modules are not implemented yet.
+Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, OAuth authentication transport, multi-step login orchestration, encrypted session persistence, and an initial Compose login screen are implemented. The application container connects the catalog repository, login client, shared cookie jar, and encrypted session persistence through an authentication coordinator. Network login runs on an IO dispatcher. Startup restoration of the encrypted cookie snapshot is integrated into the Compose launch flow. The startup flow now validates restored sessions through the protected `Users` gateway collection. A valid JSON collection response confirms the session; HTTP 401 expires and clears it. Network failures, HTTP 403, and unknown response shapes preserve the encrypted snapshot. The current-user profile response is now parsed into a typed, in-memory profile model; user-facing profile presentation and persistent personal-data caching are still pending.
 
 ## Product
 
@@ -127,3 +127,8 @@ Do not run frequent automated logins against the upstream service.
 - [x] Startup validation of restored sessions through the protected `Users` gateway collection, with conservative expiry and offline handling.
 - [ ] Personal-data modules.
 - [ ] First personal-data modules and local persistence.
+
+
+## Current-user profile
+
+`LibrusProfileRepository` reads the catalog-declared `me` endpoint through `ProtocolRequestFactory` and `LibrusAuthenticationTransport`. It parses the Gateway API 2.0 `Me` envelope into `Account`, `User`, nullable `Class`, and primitive `Refresh` fields. `Account`, `User`, and `Class` remain JSON objects because the upstream Gateway API schema treats their properties as open records; the client does not invent display-name, class-name, or school-name mappings. The repository returns explicit unauthorized, unavailable, and unknown outcomes and does not persist or log personal data. Profile UI and local caching are not yet implemented.

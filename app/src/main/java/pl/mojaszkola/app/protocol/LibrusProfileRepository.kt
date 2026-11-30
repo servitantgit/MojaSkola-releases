@@ -1,0 +1,77 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+data class LibrusProfile(
+    val account: JsonObject,
+    val user: JsonObject,
+    val schoolClass: JsonObject?,
+    val refresh: JsonPrimitive
+)
+
+sealed interface LibrusProfileResult {
+    data class Success(val profile: LibrusProfile) : LibrusProfileResult
+    data object Unauthorized : LibrusProfileResult
+    data object Unavailable : LibrusProfileResult
+    data object Unknown : LibrusProfileResult
+}
+
+/** Reads the current account profile without guessing undocumented inner fields. */
+class LibrusProfileRepository(
+    private val requestFactory: ProtocolRequestFactory,
+    private val executor: LibrusAuthenticationExecutor
+) {
+    fun load(): LibrusProfileResult {
+        val request = try {
+            requestFactory.create(ENDPOINT_ID)
+        } catch (_: CatalogValidationException) {
+            return LibrusProfileResult.Unknown
+        }
+        val response = try {
+            executor.execute(request)
+        } catch (_: IOException) {
+            return LibrusProfileResult.Unavailable
+        } catch (_: CatalogValidationException) {
+            return LibrusProfileResult.Unknown
+        }
+
+        return when {
+            response.statusCode == 401 -> LibrusProfileResult.Unauthorized
+            response.statusCode == 403 -> LibrusProfileResult.Unknown
+            response.statusCode in 500..599 -> LibrusProfileResult.Unavailable
+            response.statusCode !in 200..299 -> LibrusProfileResult.Unknown
+            !isJson(response.contentType) -> LibrusProfileResult.Unknown
+            else -> parseProfile(response.body)?.let(LibrusProfileResult::Success)
+                ?: LibrusProfileResult.Unknown
+        }
+    }
+
+    private fun isJson(value: String?): Boolean =
+        value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
+
+    private fun parseProfile(body: String?): LibrusProfile? {
+        if (body.isNullOrBlank()) return null
+        val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return null
+        val me = root["Me"] as? JsonObject ?: return null
+        val account = me["Account"] as? JsonObject ?: return null
+        val user = me["User"] as? JsonObject ?: return null
+        val schoolClass = when (val value = me["Class"]) {
+            null -> return null
+            kotlinx.serialization.json.JsonNull -> null
+            is JsonObject -> value
+            else -> return null
+        }
+        val refresh = me["Refresh"] as? JsonPrimitive ?: return null
+        if (!refresh.isString && refresh.content.toBooleanStrictOrNull() == null &&
+            refresh.content.toLongOrNull() == null && refresh.content.toDoubleOrNull() == null
+        ) return null
+        return LibrusProfile(account, user, schoolClass, refresh)
+    }
+
+    companion object {
+        const val ENDPOINT_ID = "me"
+    }
+}

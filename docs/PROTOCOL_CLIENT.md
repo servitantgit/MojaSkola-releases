@@ -72,3 +72,8 @@ Validation outcomes are conservative:
 - IO or HTTP 5xx: unavailable; preserve the snapshot.
 
 The validator reads only enough structure to establish that the protected directory endpoint returned its documented collection form. It does not retain or log user records. Unit tests use synthetic responses and never contact Librus.
+
+
+## Current-user profile response
+
+`LibrusProfileRepository` uses the declared `me` endpoint and the authenticated cookie transport. The supported response shape is `{ "Me": { "Account": { ... }, "Class": { ... } | null, "Refresh": boolean | number | string, "User": { ... } } }`. `Account`, `User`, and `Class` are retained as JSON objects without guessing undocumented inner fields. HTTP 401 is unauthorized; IO/5xx are unavailable; malformed or unsupported response bodies remain unknown. Profile data is held only in memory and is not logged or persisted.

@@ -1,0 +1,74 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class LibrusProfileRepositoryTest {
+    private val catalog = ProtocolCatalogValidator().validate(
+        """
+        {
+          "catalogFormatVersion":"1.0",
+          "protocolId":"librus-synergia",
+          "protocolVersion":"1.0.0",
+          "minimumEngineVersion":"1.0.0",
+          "baseUrls":{"gateway":"https://synergia.librus.pl/gateway/api/2.0"},
+          "security":{"httpsOnly":true},
+          "endpoints":[{"id":"me","method":"GET","baseUrlId":"gateway","path":"/Me"}],
+          "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
+        }
+        """.trimIndent()
+    )
+    private val endpoints = ProtocolEndpointCatalog.from(catalog)
+    private val factory = ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
+
+    private fun repository(
+        status: Int = 200,
+        body: String? = """{"Me":{"Account":{"Id":1},"Class":null,"Refresh":false,"User":{"Id":2}}}""",
+        contentType: String? = "application/json",
+        failure: IOException? = null
+    ) = LibrusProfileRepository(factory, LibrusAuthenticationExecutor { request ->
+        failure?.let { throw it }
+        LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
+    })
+
+    @Test fun parsesCurrentUserEnvelopeAndNullableClass() {
+        val result = repository().load() as LibrusProfileResult.Success
+        assertEquals("""{"Id":1}""", result.profile.account.toString())
+        assertEquals("""{"Id":2}""", result.profile.user.toString())
+        assertNull(result.profile.schoolClass)
+        assertEquals("false", result.profile.refresh.content)
+    }
+
+    @Test fun parsesClassWhenPresent() {
+        val result = repository(body = """{"Me":{"Account":{"Id":1},"Class":{"Id":7},"Refresh":"0","User":{"Id":2}}}""")
+            .load() as LibrusProfileResult.Success
+        assertEquals("""{"Id":7}""", result.profile.schoolClass.toString())
+        assertEquals("0", result.profile.refresh.content)
+    }
+
+    @Test fun unauthorizedIsDistinct() {
+        assertEquals(LibrusProfileResult.Unauthorized, repository(status = 401).load())
+    }
+
+    @Test fun forbiddenIsUnknown() {
+        assertEquals(LibrusProfileResult.Unknown, repository(status = 403).load())
+    }
+
+    @Test fun serverErrorAndIoAreUnavailable() {
+        assertEquals(LibrusProfileResult.Unavailable, repository(status = 503).load())
+        assertEquals(LibrusProfileResult.Unavailable, repository(failure = IOException("synthetic timeout")).load())
+    }
+
+    @Test fun malformedOrIncompletePayloadIsUnknown() {
+        assertEquals(LibrusProfileResult.Unknown, repository(body = """{"Me":{"User":{}}}""").load())
+        assertEquals(LibrusProfileResult.Unknown, repository(body = """{"Me":""").load())
+        assertEquals(LibrusProfileResult.Unknown, repository(body = """{"Me":{"Account":{},"Class":null,"Refresh":{},"User":{}}}""").load())
+    }
+
+    @Test fun nonJsonIsUnknown() {
+        assertEquals(LibrusProfileResult.Unknown, repository(contentType = "text/html").load())
+    }
+}
