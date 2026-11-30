@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, redirect-aware authentication transport, and multi-step login orchestration are implemented. An AES-GCM encrypted session snapshot store backed by Android Keystore and private SharedPreferences is implemented; session serialization/restoration and personal-data modules are not implemented yet.
+Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, redirect-aware authentication transport, and multi-step login orchestration are implemented. An AES-GCM encrypted session snapshot store backed by Android Keystore and private SharedPreferences is implemented, together with a bounded versioned cookie snapshot codec and validated cookie-jar restoration. Session persistence is not yet integrated into the login flow; personal-data modules are not implemented yet.
 
 ## Product
 
@@ -36,6 +36,10 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 `ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header and continues to reject POST. `ProtocolAuthenticationRequestFactory` is a separate, narrowly scoped exception for the single `oauth-login` endpoint: it verifies the expected Librus host, path, and client ID, then places device-entered credentials only in an `application/x-www-form-urlencoded` body. It does not execute the request or persist credentials. `ProtocolHttpExecutor` still executes only bodyless GET requests.
 
 `LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It checks that a cookie's domain matches the response host, then relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes when sending cookies. It rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the final gateway URL.
+
+`LibrusCookieSnapshotCodec` serializes only the cookie fields required to reconstruct OkHttp matching behavior: name, value, domain, host-only flag, path, Secure, HttpOnly, persistence, and persistent-cookie expiry. The format is versioned and bounded to 100 cookies and 64 KiB. It rejects unsupported versions, malformed fields, non-Librus domains, invalid paths, and expired persistent cookies. The codec returns plaintext JSON and must be used only with the encrypted session store.
+
+`LibrusCookieJar.snapshotCookies()` returns a defensive copy of unexpired cookies. `restoreCookies()` validates the complete candidate set before replacing the jar, rejects untrusted domains, invalid paths, expired cookies, and excessive counts, and preserves cookie identity and OkHttp host/path/Secure matching behavior. Restoration is atomic with respect to the in-memory jar.
 
 `LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. `LibrusLoginResponseParser` extracts the optional `goTo` destination from the OAuth JSON response, falls back to the HTTP Location header, validates the selected target through the redirect resolver, and surfaces an explicit Librus login rejection. `LibrusAuthenticationTransport` executes only trusted GET requests and the exact modeled OAuth form POST, disables automatic redirects, uses the in-memory cookie jar, validates each redirect before following it, converts redirects to header-free GET requests, and caps response bodies at 2 MiB. TLS-backed MockWebServer integration tests exercise the real OkHttp path with synthetic certificates and credentials, including redirect conversion, domain/path cookie delivery, untrusted redirect rejection, the ten-hop limit, and response-size enforcement.
 
@@ -115,6 +119,8 @@ Do not run frequent automated logins against the upstream service.
 - [x] Redirect-aware authentication HTTP transport with in-memory cookie integration.
 - [x] TLS-backed MockWebServer integration tests for redirects, cookie delivery, redirect limits, and response-size enforcement.
 - [x] Multi-step login orchestration with stale-cookie clearing, validated destination traversal, loop detection, and two-cookie session verification.
-- [x] Encrypted session snapshot storage primitive backed by Android Keystore and private SharedPreferences.\n- [ ] Session snapshot codec, cookie restoration, and login-flow integration.
+- [x] Encrypted session snapshot storage primitive backed by Android Keystore and private SharedPreferences.
+- [x] Versioned, bounded cookie snapshot codec and atomic trusted-cookie restoration.
+- [ ] Encrypted cookie snapshot persistence integrated with login and application startup.
 - [ ] Login UI and application integration.
 - [ ] First personal-data modules and local persistence.

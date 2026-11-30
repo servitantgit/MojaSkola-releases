@@ -93,6 +93,38 @@ class LibrusCookieJarTest {
         assertTrue(jar.loadForRequest(apiUrl).isEmpty())
     }
 
+    @Test
+    fun snapshotAndRestorePreserveCookieMatching() {
+        jar.saveFromResponse(apiUrl, listOf(
+            cookie("hostOnly", "api-only", "api.librus.pl", hostOnly = true),
+            cookie("shared", "librus-wide", "librus.pl")
+        ))
+        val restored = LibrusCookieJar()
+
+        restored.restoreCookies(jar.snapshotCookies())
+
+        assertEquals(
+            jar.loadForRequest(apiUrl).map { it.name to it.value },
+            restored.loadForRequest(apiUrl).map { it.name to it.value }
+        )
+        assertEquals(
+            listOf("shared"),
+            restored.loadForRequest(gatewayUrl).map { it.name }
+        )
+    }
+
+    @Test
+    fun rejectsUntrustedCookieDuringRestoreWithoutChangingExistingJar() {
+        jar.saveFromResponse(apiUrl, listOf(cookie("safe", "keep", "librus.pl")))
+        val unsafe = Cookie.Builder().name("foreign").value("x")
+            .domain("example.com").path("/").secure().build()
+
+        val error = runCatching { jar.restoreCookies(listOf(unsafe)) }.exceptionOrNull()
+
+        assertTrue(error is IllegalArgumentException)
+        assertEquals("keep", jar.loadForRequest(apiUrl).single().value)
+    }
+
     private fun cookie(
         name: String,
         value: String,

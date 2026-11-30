@@ -51,6 +51,34 @@ class LibrusCookieJar : CookieJar {
         return REQUIRED_SESSION_COOKIES.all { it in names }
     }
 
+    /** Returns a defensive copy for encrypted session snapshot creation. */
+    @Synchronized
+    fun snapshotCookies(): List<Cookie> {
+        cookies.removeAll { it.expiresAt <= System.currentTimeMillis() }
+        return cookies.toList()
+    }
+
+    /**
+     * Replaces the in-memory jar atomically. No cookie is installed unless the
+     * complete candidate set is valid for the Librus trust boundary.
+     */
+    @Synchronized
+    fun restoreCookies(restoredCookies: List<Cookie>, nowMillis: Long = System.currentTimeMillis()) {
+        require(restoredCookies.size <= MAX_RESTORED_COOKIES) { "Too many session cookies" }
+        require(restoredCookies.all { cookie ->
+            isTrustedCookieDomain(cookie.domain) &&
+                cookie.path.startsWith("/") &&
+                cookie.expiresAt > nowMillis
+        }) { "Session snapshot contains an untrusted or expired cookie" }
+
+        val unique = linkedMapOf<CookieIdentity, Cookie>()
+        restoredCookies.forEach { cookie ->
+            unique[CookieIdentity(cookie.name, cookie.domain, cookie.path)] = cookie
+        }
+        cookies.clear()
+        cookies.addAll(unique.values)
+    }
+
     @Synchronized
     fun clear() {
         cookies.clear()
@@ -87,7 +115,10 @@ class LibrusCookieJar : CookieJar {
         return normalized == "librus.pl" || normalized.endsWith(".librus.pl")
     }
 
+    private data class CookieIdentity(val name: String, val domain: String, val path: String)
+
     companion object {
         val REQUIRED_SESSION_COOKIES = setOf("DZIENNIKSID", "SDZIENNIKSID")
+        private const val MAX_RESTORED_COOKIES = 100
     }
 }

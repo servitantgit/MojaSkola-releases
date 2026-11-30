@@ -32,11 +32,19 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 
 `LibrusLoginClient` coordinates that request with `LibrusAuthenticationTransport` and `LibrusLoginResponseParser`. It clears the in-memory cookie jar before an attempt, follows a validated JSON `goTo` destination when the transport has not already followed an HTTP redirect, and detects loops and excessive destination hops. A login is considered established only when the final response is successful and both required session cookies match the final URL. Credential rejection is surfaced as a distinct error; missing session cookies do not count as a successful login.
 
-The login client and transport do not persist credentials or cookies and are not yet connected to a login UI. An application-scoped encrypted snapshot store now provides AES-256-GCM encryption with an Android Keystore key and private SharedPreferences storage. It is intentionally not called by the login flow yet: cookie snapshot serialization, validated restoration, and UI integration remain separate steps. The application does not currently initiate a login automatically.
+The login client and transport do not persist credentials or cookies and are not yet connected to a login UI. An application-scoped encrypted snapshot store provides AES-256-GCM encryption with an Android Keystore key and private SharedPreferences storage.
+
+## Cookie snapshot format and restoration
+
+`LibrusCookieSnapshotCodec` encodes a version-1 JSON snapshot containing only cookie name/value, domain, host-only flag, path, Secure, HttpOnly, persistence, and expiry for persistent cookies. It caps snapshots at 100 cookies and 64 KiB, rejects unknown versions, malformed required fields, non-Librus domains, invalid paths, and expired persistent cookies. Session cookies remain session cookies when reconstructed; persistent cookies retain their expiry.
+
+The codec produces plaintext and must be passed to `EncryptedSessionStore`, never written directly to disk. `LibrusCookieJar.snapshotCookies()` returns a defensive copy. `restoreCookies()` validates the entire candidate collection before replacing the live jar, so a bad cookie cannot partially mutate an existing session. OkHttp continues to enforce host-only/domain, path, expiry, and Secure matching when cookies are sent.
+
+Encrypted snapshot persistence is not yet connected to the login coordinator or application startup. No credentials are included in the snapshot.
 
 ## Authentication transport
 
-`LibrusCookieJar` stores cookies in memory, accepts them only from trusted HTTPS Librus hosts, verifies cookie-domain matching against the response host, and relies on OkHttp for domain, path, expiry, and Secure matching when sending them. A session is considered established only when both required Synergia cookies match the gateway URL.
+`LibrusCookieJar` stores cookies in memory, accepts them only from trusted HTTPS Librus hosts, verifies cookie-domain matching against the response host, and relies on OkHttp for domain, path, expiry, and Secure matching when loading them. A session is considered established only when both required Synergia cookies match the gateway host.
 
 `LibrusRedirectResolver` accepts relative and absolute redirects only when the resulting URL remains on HTTPS `librus.pl` or a subdomain at port 443, without URL credentials or fragments. It permits at most ten hops.
 
@@ -50,4 +58,4 @@ TLS-backed MockWebServer integration tests exercise the actual OkHttp transport 
 
 ## Boundaries
 
-This client downloads and validates the protocol description and contains a testable login orchestration layer. It does not yet persist an authenticated session, expose login UI, or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
+This client downloads and validates the protocol description and contains a testable login orchestration layer. It does not yet persist an authenticated session across app restarts, expose login UI, or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
