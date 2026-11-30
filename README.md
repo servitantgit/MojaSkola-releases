@@ -4,7 +4,7 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The Android project contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. The Librus OAuth login request, redirect-aware transport, cookie handling, response parsing, and multi-step login orchestration are implemented and covered by synthetic tests. An Android Keystore-backed AES-GCM session store, versioned cookie snapshot codec, and validated in-memory cookie restoration are implemented. Encrypted session persistence is not yet connected to login or app startup; login UI and personal-data modules are also pending.
+The Android project contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. The Librus OAuth login request, redirect-aware transport, cookie handling, response parsing, and multi-step login orchestration are implemented and covered by synthetic tests. An Android Keystore-backed AES-GCM session store, versioned cookie snapshot codec, validated cookie restoration, and app-scoped session persistence service are implemented. The service saves only complete sessions and clears invalid snapshots; login UI wiring and automatic startup restoration are pending. Personal-data modules are not implemented yet.
 
 ## Build
 
