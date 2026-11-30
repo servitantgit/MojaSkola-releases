@@ -18,6 +18,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
+import pl.mojaszkola.app.protocol.SessionRestoreResult
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -42,6 +44,16 @@ class MainActivity : ComponentActivity() {
         val container = (application as MojaSzkolaApplication).appContainer
         setContent {
             MojaSzkolaApp(
+                onRestoreSession = {
+                    withContext(Dispatchers.IO) {
+                        container.librusAuthenticationCoordinator.restoreSession()
+                    }
+                },
+                onLogout = {
+                    withContext(Dispatchers.IO) {
+                        container.librusAuthenticationCoordinator.logout()
+                    }
+                },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
                         container.librusAuthenticationCoordinator.login(login, password)
@@ -54,6 +66,8 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun MojaSzkolaApp(
+    onRestoreSession: suspend () -> SessionRestoreResult,
+    onLogout: suspend () -> Unit,
     onLogin: suspend (String, String) -> Unit
 ) {
     var login by remember { mutableStateOf("") }
@@ -61,7 +75,30 @@ private fun MojaSzkolaApp(
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var authenticated by remember { mutableStateOf(false) }
+    var restoreChecking by remember { mutableStateOf(true) }
+    var restoredLocally by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        try {
+            when (onRestoreSession()) {
+                SessionRestoreResult.RestoredLocally -> {
+                    authenticated = true
+                    restoredLocally = true
+                }
+                SessionRestoreResult.NoSavedSession -> Unit
+                SessionRestoreResult.CatalogUnavailable -> {
+                    errorMessage = "Не вдалося перевірити збережену сесію: каталог протоколу недоступний."
+                }
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            errorMessage = "Не вдалося відновити сесію Librus."
+        } finally {
+            restoreChecking = false
+        }
+    }
 
     MaterialTheme {
         Surface(
@@ -81,9 +118,16 @@ private fun MojaSzkolaApp(
                 )
                 Spacer(Modifier.height(24.dp))
 
-                if (authenticated) {
+                if (restoreChecking) {
+                    CircularProgressIndicator()
+                    Spacer(Modifier.height(12.dp))
+                    Text("Перевірка збереженої сесії…")
+                } else if (authenticated) {
                     Text(
-                        text = "Вхід до Librus виконано. Зашифровану сесію збережено на пристрої.",
+                        text = if (restoredLocally)
+                            "Збережену сесію відновлено на пристрої. Її чинність на сервері ще не перевірена."
+                        else
+                            "Вхід до Librus виконано. Зашифровану сесію збережено на пристрої.",
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(12.dp))
@@ -91,6 +135,17 @@ private fun MojaSzkolaApp(
                         text = "Перегляд шкільних даних ще розробляється.",
                         style = MaterialTheme.typography.bodyMedium
                     )
+                    Spacer(Modifier.height(20.dp))
+                    Button(onClick = {
+                        scope.launch {
+                            onLogout()
+                            authenticated = false
+                            restoredLocally = false
+                            errorMessage = null
+                        }
+                    }) {
+                        Text("Вийти")
+                    }
                 } else {
                     OutlinedTextField(
                         value = login,
@@ -101,7 +156,7 @@ private fun MojaSzkolaApp(
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Логін Librus") },
                         singleLine = true,
-                        enabled = !loading,
+                        enabled = !loading && !restoreChecking,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                     )
                     Spacer(Modifier.height(12.dp))
@@ -152,7 +207,7 @@ private fun MojaSzkolaApp(
                             }
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        enabled = !loading
+                        enabled = !loading && !restoreChecking
                     ) {
                         if (loading) {
                             CircularProgressIndicator()
