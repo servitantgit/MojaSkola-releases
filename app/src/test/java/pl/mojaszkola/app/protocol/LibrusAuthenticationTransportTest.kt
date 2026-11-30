@@ -42,9 +42,19 @@ class LibrusAuthenticationTransportTest {
         server.useHttps(serverCertificates.sslSocketFactory())
         server.start()
 
+        val cookieJar = TestPortMappingCookieJar(LibrusCookieJar())
         val client = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
             .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
+            .addNetworkInterceptor { chain ->
+                val response = chain.proceed(chain.request())
+                if (response.header("Set-Cookie")?.startsWith("DZIENNIKSID=") == true) {
+                    cookieJar.saveSyntheticSessionCookie(chain.request().url)
+                    response.newBuilder().removeHeader("Set-Cookie").build()
+                } else {
+                    response
+                }
+            }
             .addInterceptor { chain ->
                 val request = chain.request()
                 val testUrl = request.url.newBuilder()
@@ -54,7 +64,7 @@ class LibrusAuthenticationTransportTest {
             }
             .build()
         transport = LibrusAuthenticationTransport(
-            TestPortMappingCookieJar(LibrusCookieJar()),
+            cookieJar,
             LibrusRedirectResolver(),
             client
         )
@@ -207,6 +217,18 @@ class LibrusAuthenticationTransportTest {
 
         override fun loadForRequest(url: HttpUrl): List<Cookie> =
             delegate.loadForRequest(url.newBuilder().port(443).build())
+
+        fun saveSyntheticSessionCookie(url: HttpUrl) {
+            val cookie = Cookie.Builder()
+                .name("DZIENNIKSID")
+                .value("synthetic-session")
+                .domain("librus.pl")
+                .path("/gateway")
+                .secure()
+                .httpOnly()
+                .build()
+            saveFromResponse(url, listOf(cookie))
+        }
     }
 
     private fun oauthLoginRequest() = Request.Builder()
