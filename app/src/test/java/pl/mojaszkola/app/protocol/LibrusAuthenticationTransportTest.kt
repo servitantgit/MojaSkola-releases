@@ -37,11 +37,18 @@ class LibrusAuthenticationTransportTest {
 
         server = MockWebServer()
         server.useHttps(serverCertificates.sslSocketFactory())
-        server.start(443)
+        server.start()
 
         val client = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
             .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
+            .addInterceptor { chain ->
+                val request = chain.request()
+                val testUrl = request.url.newBuilder()
+                    .port(server.port)
+                    .build()
+                chain.proceed(request.newBuilder().url(testUrl).build())
+            }
             .build()
         transport = LibrusAuthenticationTransport(
             LibrusCookieJar(),
