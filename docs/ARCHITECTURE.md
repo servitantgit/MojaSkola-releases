@@ -37,7 +37,9 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 
 `LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes, and it rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the Synergia gateway URL. This jar does not persist cookies and is not yet connected to an authentication HTTP client.
 
-Authentication execution, manual redirect validation, and session-cookie transport must be implemented together before the login request can be sent.
+`LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. The caller must issue a new GET after a redirect, as declared by the FSC reference flow. The resolver does not execute requests or forward headers.
+
+Authentication execution and session-cookie transport must be integrated and tested together before the login request can be sent.
 
 Recommended technologies:
 
