@@ -21,7 +21,9 @@ class LibrusCookieJar : CookieJar {
         this.cookies.removeAll { it.expiresAt <= now }
 
         cookies.forEach { cookie ->
-            if (!isTrustedCookieDomain(cookie.domain) || !cookie.matches(url)) return@forEach
+            if (!isTrustedCookieDomain(cookie.domain) || !cookieMatchesResponseHost(cookie, url)) {
+                return@forEach
+            }
 
             this.cookies.removeAll {
                 it.name == cookie.name &&
@@ -59,6 +61,13 @@ class LibrusCookieJar : CookieJar {
         cookies.removeAll { it.expiresAt <= System.currentTimeMillis() }
         return cookies.size
     }
+
+    private fun cookieMatchesResponseHost(cookie: Cookie, url: HttpUrl): Boolean =
+        if (cookie.hostOnly) {
+            cookie.domain == url.host
+        } else {
+            url.host == cookie.domain || url.host.endsWith(".${cookie.domain}")
+        }
 
     private fun isTrustedLibrusUrl(url: HttpUrl): Boolean =
         url.scheme == "https" &&
