@@ -2,7 +2,6 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import okhttp3.CookieJar
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -24,11 +23,17 @@ data class LibrusAuthenticationHttpResponse(
  * before a request is made, and every redirect is converted to a header-free
  * GET. OkHttp obtains cookies from the supplied host/path-aware cookie jar.
  */
-class LibrusAuthenticationTransport(
-    private val cookieJar: LibrusCookieJar,
-    private val redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver()
+class LibrusAuthenticationTransport internal constructor(
+    cookieJar: LibrusCookieJar,
+    private val redirectResolver: LibrusRedirectResolver,
+    baseClient: OkHttpClient
 ) {
-    private val client = OkHttpClient.Builder()
+    constructor(
+        cookieJar: LibrusCookieJar,
+        redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver()
+    ) : this(cookieJar, redirectResolver, OkHttpClient())
+
+    private val client = baseClient.newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
         .cookieJar(cookieJar)

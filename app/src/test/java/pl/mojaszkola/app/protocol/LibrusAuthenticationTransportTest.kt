@@ -1,42 +1,160 @@
 package pl.mojaszkola.app.protocol
 
+import java.io.IOException
+import java.net.InetAddress
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import okhttp3.Dns
+import okhttp3.FormBody
+import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Before
 import org.junit.Test
 
 class LibrusAuthenticationTransportTest {
-    private val transport = LibrusAuthenticationTransport(LibrusCookieJar())
+    private lateinit var server: MockWebServer
+    private lateinit var transport: LibrusAuthenticationTransport
+
+    @Before
+    fun setUp() {
+        val heldCertificate = HeldCertificate.Builder()
+            .addSubjectAlternativeName("api.librus.pl")
+            .addSubjectAlternativeName("synergia.librus.pl")
+            .build()
+        val serverCertificates = HandshakeCertificates.Builder()
+            .heldCertificate(heldCertificate)
+            .build()
+        val clientCertificates = HandshakeCertificates.Builder()
+            .addTrustedCertificate(heldCertificate.certificate)
+            .build()
+
+        server = MockWebServer()
+        server.useHttps(serverCertificates.sslSocketFactory(), false)
+        server.start(443)
+
+        val client = OkHttpClient.Builder()
+            .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
+            .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
+            .build()
+        transport = LibrusAuthenticationTransport(
+            LibrusCookieJar(),
+            LibrusRedirectResolver(),
+            client
+        )
+    }
+
+    @After
+    fun tearDown() {
+        server.close()
+    }
+
+    @Test
+    fun followsOAuthRedirectAsGetAndSendsMatchingSessionCookie() {
+        server.enqueue(
+            MockResponse.Builder()
+                .code(302)
+                .addHeader("Location", "https://synergia.librus.pl/gateway/check")
+                .addHeader(
+                    "Set-Cookie",
+                    "DZIENNIKSID=synthetic-session; Domain=librus.pl; Path=/gateway; Secure; HttpOnly"
+                )
+                .build()
+        )
+        server.enqueue(MockResponse(code = 200, body = "authenticated"))
+
+        val response = transport.execute(oauthLoginRequest())
+
+        val loginRequest = server.takeRequest()
+        val gatewayRequest = server.takeRequest()
+        assertEquals("POST", loginRequest.method)
+        assertEquals("/OAuth/Authorization?client_id=46", loginRequest.target)
+        assertEquals("GET", gatewayRequest.method)
+        assertEquals("/gateway/check", gatewayRequest.target)
+        assertEquals("DZIENNIKSID=synthetic-session", gatewayRequest.headers["Cookie"])
+        assertEquals(200, response.statusCode)
+        assertEquals("authenticated", response.body)
+        assertEquals("https://synergia.librus.pl/gateway/check", response.finalUrl.toString())
+    }
+
+    @Test
+    fun rejectsUntrustedRedirectBeforeMakingSecondRequest() {
+        server.enqueue(
+            MockResponse.Builder()
+                .code(302)
+                .addHeader("Location", "https://example.com/steal")
+                .build()
+        )
+
+        assertThrows(CatalogValidationException::class.java) {
+            transport.execute(oauthLoginRequest())
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun rejectsRedirectChainLongerThanTenHops() {
+        repeat(11) {
+            server.enqueue(
+                MockResponse.Builder()
+                    .code(302)
+                    .addHeader("Location", "https://api.librus.pl/redirect/$it")
+                    .build()
+            )
+        }
+
+        val request = Request.Builder()
+            .url("https://api.librus.pl/start")
+            .get()
+            .build()
+
+        assertThrows(CatalogValidationException::class.java) {
+            transport.execute(request)
+        }
+        assertEquals(11, server.requestCount)
+    }
+
+    @Test
+    fun rejectsOversizedAuthenticationResponse() {
+        server.enqueue(
+            MockResponse.Builder()
+                .body("x".repeat(LibrusAuthenticationTransport.MAX_RESPONSE_BYTES + 1))
+                .build()
+        )
+
+        assertThrows(IOException::class.java) {
+            transport.execute(
+                Request.Builder()
+                    .url("https://api.librus.pl/start")
+                    .get()
+                    .build()
+            )
+        }
+        assertNotNull(server.takeRequest())
+    }
 
     @Test
     fun redirectRequestUsesGetAndDoesNotForwardOriginalHeadersOrBody() {
-        val original = Request.Builder()
-            .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
-            .header("Accept", "application/json")
-            .header("Origin", "https://api.librus.pl")
-            .header("Referer", "https://api.librus.pl/login")
-            .header("X-Requested-With", "XMLHttpRequest")
-            .post(okhttp3.FormBody.Builder().add("pass", "synthetic").build())
-            .build()
-
         val redirected = transport.createRedirectRequest(
-            "https://synergia.librus.pl/gateway/".toHttpUrl()
+            "https://synergia.librus.pl/gateway/".toHttpUrlCompat()
         )
 
         assertEquals("GET", redirected.method)
-        assertNull(redirected.body)
+        assertEquals(null, redirected.body)
         assertEquals("https://synergia.librus.pl/gateway/", redirected.url.toString())
         assertEquals(0, redirected.headers.size)
-        assertEquals("POST", original.method)
     }
 
     @Test
     fun rejectsPostRequestsOutsideTheExplicitOAuthLoginEndpoint() {
         val request = Request.Builder()
             .url("https://api.librus.pl/other?client_id=46")
-            .post(okhttp3.FormBody.Builder().add("field", "value").build())
+            .post(FormBody.Builder().add("field", "value").build())
             .build()
 
         assertThrows(CatalogValidationException::class.java) {
@@ -49,7 +167,7 @@ class LibrusAuthenticationTransportTest {
         val request = Request.Builder()
             .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
             .header("Authorization", "Bearer synthetic")
-            .post(okhttp3.FormBody.Builder().add("action", "login").build())
+            .post(FormBody.Builder().add("action", "login").build())
             .build()
 
         assertThrows(CatalogValidationException::class.java) {
@@ -68,4 +186,19 @@ class LibrusAuthenticationTransportTest {
             transport.execute(request)
         }
     }
+
+    private fun oauthLoginRequest() = Request.Builder()
+        .url("https://api.librus.pl/OAuth/Authorization?client_id=46")
+        .header("Accept", "application/json")
+        .header("Origin", "https://api.librus.pl")
+        .header("Referer", "https://portal.librus.pl/")
+        .header("X-Requested-With", "XMLHttpRequest")
+        .post(
+            FormBody.Builder()
+                .add("action", "login")
+                .add("login", "synthetic-user")
+                .add("pass", "synthetic-password")
+                .build()
+        )
+        .build()
 }
