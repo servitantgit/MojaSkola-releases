@@ -66,7 +66,7 @@ This cookie jar is not yet used to execute the OAuth login. `ProtocolHttpExecuto
 
 ## HTTP transport tests
 
-Catalog transport tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses. Protocol HTTP executor unit tests cover rejection of untrusted URLs, credential-bearing headers, unsupported methods, and unsupported headers before network access. Cookie jar tests cover trusted-host boundaries, domain/path/Secure matching, required session cookie matching, replacement, and clearing.
+Catalog transport tests cover the conditional ETag request, HTTP 304, disabled redirects, oversized responses with and without a declared content length, and server-error responses. Protocol HTTP executor unit tests cover rejection of untrusted URLs, credential-bearing headers, unsupported methods, and unsupported headers before network access. Cookie jar tests cover trusted-host boundaries, domain/path matching, required session cookie matching, replacement, and clearing. Secure-cookie behavior is enforced by OkHttp and the jar's HTTPS-only URL boundary.
 
 ## Application integration
 

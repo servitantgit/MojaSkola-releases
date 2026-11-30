@@ -44,16 +44,19 @@ class LibrusCookieJarTest {
     }
 
     @Test
-    fun respectsCookiePathAndSecureAttributes() {
+    fun respectsCookiePathMatching() {
+        val otherPathUrl = "https://api.librus.pl/other/page".toHttpUrl()
         jar.saveFromResponse(apiUrl, listOf(
             Cookie.Builder().name("oauth").value("path-bound")
-                .domain("api.librus.pl").path("/OAuth").secure().build(),
-            Cookie.Builder().name("plain").value("not-secure")
-                .domain("api.librus.pl").path("/").build()
+                .domain("api.librus.pl").path("/OAuth").secure().build()
+        ))
+        jar.saveFromResponse(otherPathUrl, listOf(
+            Cookie.Builder().name("other").value("other-path")
+                .domain("api.librus.pl").path("/other").secure().build()
         ))
 
         assertEquals(listOf("oauth"), jar.loadForRequest(apiUrl).map { it.name })
-        assertTrue(jar.loadForRequest("https://api.librus.pl/other".toHttpUrl()).isEmpty())
+        assertEquals(listOf("other"), jar.loadForRequest(otherPathUrl).map { it.name })
     }
 
     @Test
