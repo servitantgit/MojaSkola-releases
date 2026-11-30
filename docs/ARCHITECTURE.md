@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, and a redirect-aware authentication transport are implemented. Full login orchestration, persistent session storage, and personal-data modules are not implemented yet.
+Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, request construction, OAuth response parsing, trusted redirect policy, in-memory cookies, redirect-aware authentication transport, and multi-step login orchestration are implemented. Persistent session storage and personal-data modules are not implemented yet.
 
 ## Product
 
@@ -35,11 +35,11 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 
 `ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header and continues to reject POST. `ProtocolAuthenticationRequestFactory` is a separate, narrowly scoped exception for the single `oauth-login` endpoint: it verifies the expected Librus host, path, and client ID, then places device-entered credentials only in an `application/x-www-form-urlencoded` body. It does not execute the request or persist credentials. `ProtocolHttpExecutor` still executes only bodyless GET requests.
 
-`LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes, and it rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the Synergia gateway URL. This jar does not persist cookies and is not yet connected to an authentication HTTP client.
+`LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It checks that a cookie's domain matches the response host, then relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes when sending cookies. It rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the final gateway URL.
 
-`LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. `LibrusLoginResponseParser` extracts the optional `goTo` destination from the OAuth JSON response, falls back to the HTTP Location header, validates the selected target through the redirect resolver, and surfaces an explicit Librus login rejection. `LibrusAuthenticationTransport` executes only trusted GET requests and the exact modeled OAuth form POST, disables automatic redirects, uses the in-memory cookie jar, validates each redirect before following it, converts redirects to header-free GET requests, and caps response bodies at 2 MiB. TLS-backed MockWebServer integration tests exercise the real OkHttp path with synthetic certificates and credentials, including redirect conversion, domain/path cookie delivery, untrusted redirect rejection, the ten-hop limit, and response-size enforcement. Tests do not contact Librus. The transport does not yet orchestrate the complete multi-step login flow.
+`LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. `LibrusLoginResponseParser` extracts the optional `goTo` destination from the OAuth JSON response, falls back to the HTTP Location header, validates the selected target through the redirect resolver, and surfaces an explicit Librus login rejection. `LibrusAuthenticationTransport` executes only trusted GET requests and the exact modeled OAuth form POST, disables automatic redirects, uses the in-memory cookie jar, validates each redirect before following it, converts redirects to header-free GET requests, and caps response bodies at 2 MiB. TLS-backed MockWebServer integration tests exercise the real OkHttp path with synthetic certificates and credentials, including redirect conversion, domain/path cookie delivery, untrusted redirect rejection, the ten-hop limit, and response-size enforcement.
 
-Authentication execution and session-cookie transport must be integrated and tested together before the login request can be sent.
+`LibrusLoginClient` coordinates the login request, parses the OAuth response destination, follows any additional validated `goTo` destination as a header-free GET, detects destination loops, and reports success only when both required session cookies match the final URL and the final HTTP status is successful. It clears the in-memory cookie jar before each attempt so stale cookies cannot make a failed login appear successful. The login client does not persist credentials or cookies and is not yet connected to a login UI. Orchestration tests use a synthetic executor; transport tests independently exercise OkHttp over local TLS. No test contacts Librus.
 
 Recommended technologies:
 
@@ -109,11 +109,12 @@ Do not run frequent automated logins against the upstream service.
 - [x] Safe endpoint URL resolution added with declared-parameter allowlists and trusted-host revalidation.
 - [x] Bounded GET request construction added; general POST remains blocked.
 - [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
-- [x] Dedicated, non-executing OAuth login request builder added with fixed endpoint validation.
+- [x] Dedicated OAuth login request builder added with fixed endpoint validation.
 - [x] In-memory Librus cookie jar added with trusted-domain and native cookie-matching enforcement.
 - [x] OAuth login response parsing and trusted destination validation.
 - [x] Redirect-aware authentication HTTP transport with in-memory cookie integration.
 - [x] TLS-backed MockWebServer integration tests for redirects, cookie delivery, redirect limits, and response-size enforcement.
-- [ ] Complete multi-step login orchestration.
+- [x] Multi-step login orchestration with stale-cookie clearing, validated destination traversal, loop detection, and two-cookie session verification.
 - [ ] Persistent encrypted session storage.
+- [ ] Login UI and application integration.
 - [ ] First personal-data modules and local persistence.

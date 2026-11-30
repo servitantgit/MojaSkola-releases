@@ -17,6 +17,11 @@ data class LibrusAuthenticationHttpResponse(
     val finalUrl: HttpUrl
 )
 
+fun interface LibrusAuthenticationExecutor {
+    @Throws(IOException::class)
+    fun execute(request: Request): LibrusAuthenticationHttpResponse
+}
+
 /**
  * Executes the bounded Librus authentication HTTP flow.
  *
@@ -28,7 +33,7 @@ class LibrusAuthenticationTransport internal constructor(
     cookieJar: CookieJar,
     private val redirectResolver: LibrusRedirectResolver,
     baseClient: OkHttpClient
-) {
+) : LibrusAuthenticationExecutor {
     constructor(
         cookieJar: LibrusCookieJar,
         redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver()
@@ -42,7 +47,7 @@ class LibrusAuthenticationTransport internal constructor(
         .build()
 
     @Throws(IOException::class)
-    fun execute(request: Request): LibrusAuthenticationHttpResponse {
+    override fun execute(request: Request): LibrusAuthenticationHttpResponse {
         validateInitialRequest(request)
         var currentRequest = request
         var followedRedirects = 0

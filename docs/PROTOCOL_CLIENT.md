@@ -26,21 +26,23 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 
 `ProtocolRequestFactory` builds GET requests with a fixed JSON Accept header. It does not attach credentials or cookies and does not execute requests. General POST endpoints remain rejected.
 
-## OAuth login request
+## OAuth login request and orchestration
 
 `ProtocolAuthenticationRequestFactory` is a narrow builder for the modeled `oauth-login` endpoint. It requires the exact API host, path, and client ID, and encodes the login fields as an OkHttp form body. It does not execute requests or persist credentials.
 
+`LibrusLoginClient` coordinates that request with `LibrusAuthenticationTransport` and `LibrusLoginResponseParser`. It clears the in-memory cookie jar before an attempt, follows a validated JSON `goTo` destination when the transport has not already followed an HTTP redirect, and detects loops and excessive destination hops. A login is considered established only when the final response is successful and both required session cookies match the final URL. Credential rejection is surfaced as a distinct error; missing session cookies do not count as a successful login.
+
+The login client and transport do not persist credentials or cookies and are not yet connected to a login UI. The application does not currently initiate a login automatically.
+
 ## Authentication transport
 
-`LibrusCookieJar` stores cookies in memory, accepts them only from trusted HTTPS Librus hosts, and relies on OkHttp for domain, path, expiry, and Secure matching. A session is considered established only when both required Synergia cookies match the gateway URL.
+`LibrusCookieJar` stores cookies in memory, accepts them only from trusted HTTPS Librus hosts, verifies cookie-domain matching against the response host, and relies on OkHttp for domain, path, expiry, and Secure matching when sending them. A session is considered established only when both required Synergia cookies match the gateway URL.
 
 `LibrusRedirectResolver` accepts relative and absolute redirects only when the resulting URL remains on HTTPS `librus.pl` or a subdomain at port 443, without URL credentials or fragments. It permits at most ten hops.
 
-`LibrusAuthenticationTransport` accepts trusted GET requests and the exact modeled OAuth form POST. It disables automatic redirects, uses the in-memory cookie jar, validates each redirect before following it, converts redirects to header-free GET requests, and caps response bodies at 2 MiB. It rejects undeclared initial request headers, including Authorization and Cookie.
+`LibrusAuthenticationTransport` accepts trusted GET requests and the exact modeled OAuth form POST. It disables automatic redirects, uses the in-memory cookie jar, validates each redirect before following it, converts redirects to header-free GET requests, and caps response bodies at 2 MiB.
 
-TLS-backed MockWebServer integration tests exercise the actual OkHttp transport with synthetic certificates and credentials. They verify that an OAuth POST redirect is followed as GET, a domain/path-matching session cookie is sent to the Synergia gateway, an untrusted redirect is rejected before a second request, redirect chains stop at ten hops, and oversized response bodies are rejected. No test contacts Librus.
-
-The complete multi-step login orchestration, encrypted session persistence, and UI login remain unimplemented. `ProtocolHttpExecutor` remains a separate credential-free GET-only path.
+TLS-backed MockWebServer integration tests exercise the actual OkHttp transport with synthetic certificates and credentials. They verify that an OAuth POST redirect is followed as GET, a domain/path-matching session cookie is sent to the Synergia gateway, an untrusted redirect is rejected before a second request, redirect chains stop at ten hops, and oversized response bodies are rejected. Orchestration tests use synthetic responses and cookies to verify the multi-step flow, credential rejection, stale-cookie clearing, destination loop detection, and required-cookie checks. No test contacts Librus.
 
 ## Application integration
 
@@ -48,4 +50,4 @@ The complete multi-step login orchestration, encrypted session persistence, and 
 
 ## Boundaries
 
-This client downloads and validates the protocol description. It does not yet orchestrate the complete Librus login flow or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
+This client downloads and validates the protocol description and contains a testable login orchestration layer. It does not yet persist an authenticated session, expose login UI, or request personal school data. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.

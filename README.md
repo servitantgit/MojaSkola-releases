@@ -4,7 +4,7 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The Android project and Gradle Wrapper are initialized. The app now contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. Librus authentication and personal-data modules are not implemented yet.
+The Android project and Gradle Wrapper are initialized. The app contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. The Librus OAuth login request, redirect-aware transport, cookie handling, response parsing, and multi-step login orchestration are implemented and covered by synthetic tests. Login UI, encrypted session persistence, and personal-data modules are not implemented yet.
 
 ## Build
 
