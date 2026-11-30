@@ -4,7 +4,10 @@ import java.io.IOException
 import java.net.InetAddress
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
+import okhttp3.Cookie
+import okhttp3.CookieJar
 import okhttp3.Dns
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
@@ -42,7 +45,7 @@ class LibrusAuthenticationTransportTest {
         val client = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
             .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
-            .addNetworkInterceptor { chain ->
+            .addInterceptor { chain ->
                 val request = chain.request()
                 val testUrl = request.url.newBuilder()
                     .port(server.port)
@@ -51,7 +54,7 @@ class LibrusAuthenticationTransportTest {
             }
             .build()
         transport = LibrusAuthenticationTransport(
-            LibrusCookieJar(),
+            TestPortMappingCookieJar(LibrusCookieJar()),
             LibrusRedirectResolver(),
             client
         )
@@ -193,6 +196,17 @@ class LibrusAuthenticationTransportTest {
         assertThrows(CatalogValidationException::class.java) {
             transport.execute(request)
         }
+    }
+
+    private class TestPortMappingCookieJar(
+        private val delegate: LibrusCookieJar
+    ) : CookieJar {
+        override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+            delegate.saveFromResponse(url.newBuilder().port(443).build(), cookies)
+        }
+
+        override fun loadForRequest(url: HttpUrl): List<Cookie> =
+            delegate.loadForRequest(url.newBuilder().port(443).build())
     }
 
     private fun oauthLoginRequest() = Request.Builder()
