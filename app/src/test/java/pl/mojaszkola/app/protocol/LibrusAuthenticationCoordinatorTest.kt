@@ -23,7 +23,7 @@ class LibrusAuthenticationCoordinatorTest {
           "protocolId":"librus-synergia",
           "protocolVersion":"1.0.0",
           "minimumEngineVersion":"1.0.0",
-          "baseUrls":{"api":"https://api.librus.pl"},
+          "baseUrls":{"api":"https://api.librus.pl","gateway":"https://synergia.librus.pl/gateway/api/2.0"},
           "security":{"httpsOnly":true},
           "endpoints":[],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -70,6 +70,41 @@ class LibrusAuthenticationCoordinatorTest {
         }
         assertFalse(sessionPersistence.restoreSession(gateway))
         assertEquals(0, jar.storedCookieCount())
+    }
+
+    @Test
+    fun restoresSavedSessionUsingGatewayFromValidatedCatalog() {
+        val jar = LibrusCookieJar()
+        val sessionPersistence = persistence(jar)
+        jar.restoreCookies(requiredCookies())
+        sessionPersistence.persistEstablishedSession(gateway)
+        jar.clear()
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") },
+            loginAction = { _, _, _ -> error("login must not run during restore") },
+            sessionPersistence = sessionPersistence
+        )
+
+        assertEquals(SessionRestoreResult.RestoredLocally, coordinator.restoreSession())
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+    }
+
+    @Test
+    fun preservesEncryptedSnapshotWhenCatalogIsUnavailable() {
+        val jar = LibrusCookieJar()
+        val sessionPersistence = persistence(jar)
+        jar.restoreCookies(requiredCookies())
+        sessionPersistence.persistEstablishedSession(gateway)
+        jar.clear()
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Failed("offline") },
+            loginAction = { _, _, _ -> error("login must not run during restore") },
+            sessionPersistence = sessionPersistence
+        )
+
+        assertEquals(SessionRestoreResult.CatalogUnavailable, coordinator.restoreSession())
+        assertEquals(0, jar.storedCookieCount())
+        assertTrue(sessionPersistence.restoreSession(gateway))
     }
 
     @Test
