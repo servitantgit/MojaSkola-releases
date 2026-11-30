@@ -54,19 +54,30 @@ class LibrusLoginClientTest {
     @Test
     fun rejectsLoginWhenRequiredSessionCookiesAreMissing() {
         val jar = LibrusCookieJar()
-        val executor = RecordingExecutor { _ ->
-            LibrusAuthenticationHttpResponse(
-                statusCode = 200,
-                body = """{"goTo":"https://synergia.librus.pl/gateway/"}""",
-                contentType = "application/json",
-                location = null,
-                finalUrl = apiUrl
-            )
+        val executor = RecordingExecutor { request ->
+            if (request.method == "POST") {
+                LibrusAuthenticationHttpResponse(
+                    statusCode = 200,
+                    body = """{"goTo":"https://synergia.librus.pl/gateway/"}""",
+                    contentType = "application/json",
+                    location = null,
+                    finalUrl = apiUrl
+                )
+            } else {
+                LibrusAuthenticationHttpResponse(
+                    statusCode = 200,
+                    body = """{"status":"ok"}""",
+                    contentType = "application/json",
+                    location = null,
+                    finalUrl = gatewayUrl
+                )
+            }
         }
 
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
             client(jar, executor).login("synthetic-user", "synthetic-password")
         }
+        assertEquals(2, executor.requests.size)
     }
 
     @Test
