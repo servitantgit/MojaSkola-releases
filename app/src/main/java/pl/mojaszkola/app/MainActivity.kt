@@ -34,6 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusProfileResult
@@ -56,6 +57,9 @@ class MainActivity : ComponentActivity() {
                 onLoadProfile = {
                     withContext(Dispatchers.IO) { container.loadLibrusProfile() }
                 },
+                onLoadClass = {
+                    withContext(Dispatchers.IO) { container.loadLibrusClass() }
+                },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
                         container.librusAuthenticationCoordinator.login(login, password)
@@ -71,6 +75,7 @@ private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
     onLoadProfile: suspend () -> LibrusProfileResult,
+    onLoadClass: suspend () -> LibrusClassResult,
     onLogin: suspend (String, String) -> Unit
 ) {
     var login by remember { mutableStateOf("") }
@@ -83,6 +88,7 @@ private fun MojaSzkolaApp(
     var restoredStatus by remember { mutableStateOf<String?>(null) }
     var profileStatus by remember { mutableStateOf<String?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
+    var classStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -90,10 +96,11 @@ private fun MojaSzkolaApp(
             when (onRestoreSession()) {
                 SessionRestoreResult.RestoredAndValidated -> {
                     authenticated = true
-                    loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
+                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
                         authenticated = false
                         scope.launch { onLogout() }
                     }
+                    if (profileAuthorized) loadClass(onLoadClass) { classStatus = it }
                 }
                 SessionRestoreResult.RestoredLocally -> {
                     authenticated = true
@@ -154,6 +161,10 @@ private fun MojaSzkolaApp(
                         Spacer(Modifier.height(12.dp))
                         Text(it, style = MaterialTheme.typography.bodyMedium)
                     }
+                    classStatus?.let {
+                        Spacer(Modifier.height(8.dp))
+                        Text(it, style = MaterialTheme.typography.bodyMedium)
+                    }
                     Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
@@ -162,6 +173,7 @@ private fun MojaSzkolaApp(
                             restoredLocally = false
                             restoredStatus = null
                             profileStatus = null
+                            classStatus = null
                             errorMessage = null
                         }
                     }) { Text("Вийти") }
@@ -203,10 +215,11 @@ private fun MojaSzkolaApp(
                                         onLogin(login.trim(), password)
                                         authenticated = true
                                         password = ""
-                                        loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
+                                        val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
                                             authenticated = false
                                             scope.launch { onLogout() }
                                         }
+                                        if (profileAuthorized) loadClass(onLoadClass) { classStatus = it }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: LibrusLoginRejectedException) {
@@ -239,10 +252,11 @@ private suspend fun loadProfile(
     onStatus: (String) -> Unit,
     onLoading: (Boolean) -> Unit,
     onUnauthorized: () -> Unit
-) {
+): Boolean {
     onLoading(true)
     try {
         val result = onLoadProfile()
+        val authorized = result != LibrusProfileResult.Unauthorized
         onStatus(
             when (result) {
                 is LibrusProfileResult.Success -> result.profile.displayName ?: "Профіль Librus отримано."
@@ -254,11 +268,34 @@ private suspend fun loadProfile(
                 LibrusProfileResult.Unknown -> "Не вдалося розпізнати відповідь профілю Librus."
             }
         )
+        return authorized
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         onStatus("Не вдалося завантажити профіль Librus.")
+        return true
     } finally {
         onLoading(false)
+    }
+}
+
+
+private suspend fun loadClass(
+    onLoadClass: suspend () -> LibrusClassResult,
+    onStatus: (String) -> Unit
+) {
+    try {
+        onStatus(
+            when (onLoadClass()) {
+                is LibrusClassResult.Success -> "Метадані класу Librus отримано."
+                LibrusClassResult.Unauthorized -> "Сесія Librus завершилася. Потрібно увійти знову."
+                LibrusClassResult.Unavailable -> "Дані класу тимчасово недоступні."
+                LibrusClassResult.Unknown -> "Не вдалося розпізнати відповідь із даними класу."
+            }
+        )
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        onStatus("Не вдалося завантажити дані класу Librus.")
     }
 }
