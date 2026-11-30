@@ -42,7 +42,7 @@ class LibrusAuthenticationTransportTest {
         val client = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
             .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
-            .addInterceptor { chain ->
+            .addNetworkInterceptor { chain ->
                 val request = chain.request()
                 val testUrl = request.url.newBuilder()
                     .port(server.port)
