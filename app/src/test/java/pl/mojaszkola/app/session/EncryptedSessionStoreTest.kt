@@ -1,6 +1,6 @@
 package pl.mojaszkola.app.session
 
-import android.util.Base64
+import java.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -52,9 +52,9 @@ class EncryptedSessionStoreTest {
 
     private class Base64TestCipher : SessionCipher {
         override fun encrypt(plaintext: String): String =
-            Base64.encodeToString(plaintext.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+            Base64.getEncoder().encodeToString(plaintext.toByteArray(Charsets.UTF_8))
 
         override fun decrypt(ciphertext: String): String =
-            String(Base64.decode(ciphertext, Base64.NO_WRAP), Charsets.UTF_8)
+            String(Base64.getDecoder().decode(ciphertext), Charsets.UTF_8)
     }
 }
