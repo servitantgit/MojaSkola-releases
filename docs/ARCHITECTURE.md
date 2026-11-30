@@ -111,5 +111,9 @@ Do not run frequent automated logins against the upstream service.
 - [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
 - [x] Dedicated, non-executing OAuth login request builder added with fixed endpoint validation.
 - [x] In-memory Librus cookie jar added with trusted-domain and native cookie-matching enforcement.
-- [x] OAuth login response parsing and trusted destination validation.\n- [x] Redirect-aware authentication HTTP transport with in-memory cookie integration.\n- [ ] Complete multi-step login orchestration.\n- [ ] Persistent encrypted session storage.
-- [ ] Persistent local session storage and first data modules.
+- [x] OAuth login response parsing and trusted destination validation.
+- [x] Redirect-aware authentication HTTP transport with in-memory cookie integration.
+- [x] TLS-backed MockWebServer integration tests for redirects, cookie delivery, redirect limits, and response-size enforcement.
+- [ ] Complete multi-step login orchestration.
+- [ ] Persistent encrypted session storage.
+- [ ] First personal-data modules and local persistence.
