@@ -46,13 +46,11 @@ class MainActivity : ComponentActivity() {
             MojaSzkolaApp(
                 onRestoreSession = {
                     withContext(Dispatchers.IO) {
-                        container.librusAuthenticationCoordinator.restoreSession()
+                        container.librusAuthenticationCoordinator.restoreAndValidateSession()
                     }
                 },
                 onLogout = {
-                    withContext(Dispatchers.IO) {
-                        container.librusAuthenticationCoordinator.logout()
-                    }
+                    withContext(Dispatchers.IO) { container.librusAuthenticationCoordinator.logout() }
                 },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
@@ -77,19 +75,32 @@ private fun MojaSzkolaApp(
     var authenticated by remember { mutableStateOf(false) }
     var restoreChecking by remember { mutableStateOf(true) }
     var restoredLocally by remember { mutableStateOf(false) }
+    var restoredStatus by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         try {
             when (onRestoreSession()) {
+                SessionRestoreResult.RestoredAndValidated -> authenticated = true
                 SessionRestoreResult.RestoredLocally -> {
                     authenticated = true
                     restoredLocally = true
+                    restoredStatus = "Сесію відновлено локально, серверну перевірку не виконано."
                 }
+                SessionRestoreResult.SessionValidationUnavailable -> {
+                    authenticated = true
+                    restoredLocally = true
+                    restoredStatus = "Librus тимчасово недоступний. Збережена сесія залишилася на пристрої, але її чинність не підтверджено."
+                }
+                SessionRestoreResult.SessionValidationUnknown -> {
+                    authenticated = true
+                    restoredLocally = true
+                    restoredStatus = "Відповідь Librus не дозволила підтвердити сесію. Збережені дані не видалено."
+                }
+                SessionRestoreResult.SessionExpired -> errorMessage = "Сесія Librus завершилася. Увійдіть знову."
                 SessionRestoreResult.NoSavedSession -> Unit
-                SessionRestoreResult.CatalogUnavailable -> {
-                    errorMessage = "Не вдалося перевірити збережену сесію: каталог протоколу недоступний."
-                }
+                SessionRestoreResult.CatalogUnavailable -> errorMessage =
+                    "Не вдалося перевірити збережену сесію: каталог протоколу недоступний."
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -101,58 +112,42 @@ private fun MojaSzkolaApp(
     }
 
     MaterialTheme {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
+                Modifier.fillMaxSize().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Text(
-                    text = "MojaSzkola",
-                    style = MaterialTheme.typography.headlineMedium
-                )
+                Text("MojaSzkola", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(24.dp))
-
                 if (restoreChecking) {
                     CircularProgressIndicator()
                     Spacer(Modifier.height(12.dp))
                     Text("Перевірка збереженої сесії…")
                 } else if (authenticated) {
                     Text(
-                        text = if (restoredLocally)
-                            "Збережену сесію відновлено на пристрої. Її чинність на сервері ще не перевірена."
+                        text = restoredStatus ?: if (restoredLocally)
+                            "Збережену сесію відновлено локально. Її чинність на сервері ще не підтверджена."
                         else
-                            "Вхід до Librus виконано. Зашифровану сесію збережено на пристрої.",
+                            "Сесію Librus підтверджено захищеним запитом до шкільного gateway.",
                         style = MaterialTheme.typography.bodyLarge
                     )
                     Spacer(Modifier.height(12.dp))
-                    Text(
-                        text = "Перегляд шкільних даних ще розробляється.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
+                    Text("Перегляд шкільних даних ще розробляється.")
                     Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
                             onLogout()
                             authenticated = false
                             restoredLocally = false
+                            restoredStatus = null
                             errorMessage = null
                         }
-                    }) {
-                        Text("Вийти")
-                    }
+                    }) { Text("Вийти") }
                 } else {
                     OutlinedTextField(
                         value = login,
-                        onValueChange = {
-                            login = it
-                            errorMessage = null
-                        },
+                        onValueChange = { login = it; errorMessage = null },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Логін Librus") },
                         singleLine = true,
@@ -162,10 +157,7 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(
                         value = password,
-                        onValueChange = {
-                            password = it
-                            errorMessage = null
-                        },
+                        onValueChange = { password = it; errorMessage = null },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text("Пароль") },
                         singleLine = true,
@@ -209,11 +201,7 @@ private fun MojaSzkolaApp(
                         modifier = Modifier.fillMaxWidth(),
                         enabled = !loading && !restoreChecking
                     ) {
-                        if (loading) {
-                            CircularProgressIndicator()
-                        } else {
-                            Text("Увійти")
-                        }
+                        if (loading) CircularProgressIndicator() else Text("Увійти")
                     }
                 }
             }

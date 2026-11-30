@@ -127,6 +127,46 @@ class LibrusAuthenticationCoordinatorTest {
         assertFalse(loginCalled)
     }
 
+
+    @Test
+    fun clearsSavedSessionOnlyWhenGatewayConfirmsUnauthorized() {
+        val jar = LibrusCookieJar()
+        val saved = persistence(jar)
+        jar.restoreCookies(requiredCookies())
+        saved.persistEstablishedSession(gateway)
+        jar.clear()
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Cached(catalog, "cached") },
+            loginAction = { _, _, _ -> error("login must not run") },
+            sessionPersistence = saved,
+            validateSession = { LibrusSessionValidationResult.Unauthorized }
+        )
+
+        assertEquals(SessionRestoreResult.SessionExpired, coordinator.restoreAndValidateSession())
+        assertFalse(saved.restoreSession(gateway))
+        assertEquals(0, jar.storedCookieCount())
+    }
+
+    @Test
+    fun preservesSavedSessionWhenGatewayIsUnavailable() {
+        val jar = LibrusCookieJar()
+        val saved = persistence(jar)
+        jar.restoreCookies(requiredCookies())
+        saved.persistEstablishedSession(gateway)
+        jar.clear()
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Cached(catalog, "cached") },
+            loginAction = { _, _, _ -> error("login must not run") },
+            sessionPersistence = saved,
+            validateSession = { LibrusSessionValidationResult.Unavailable }
+        )
+
+        assertEquals(SessionRestoreResult.SessionValidationUnavailable, coordinator.restoreAndValidateSession())
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+        jar.clear()
+        assertTrue(saved.restoreSession(gateway))
+    }
+
     private fun persistence(jar: LibrusCookieJar): LibrusSessionPersistence {
         val storage = object : EncryptedValueStorage {
             var value: String? = null

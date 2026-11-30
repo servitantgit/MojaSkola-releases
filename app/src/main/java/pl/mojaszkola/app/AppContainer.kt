@@ -7,10 +7,12 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusCookieJar
 import pl.mojaszkola.app.protocol.LibrusLoginClient
+import pl.mojaszkola.app.protocol.LibrusSessionValidator
 import pl.mojaszkola.app.protocol.OkHttpCatalogTransport
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
+import pl.mojaszkola.app.protocol.ProtocolRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolUrlResolver
 import pl.mojaszkola.app.session.AndroidKeystoreSessionCipher
 import pl.mojaszkola.app.session.EncryptedSessionStore
@@ -18,12 +20,7 @@ import pl.mojaszkola.app.session.LibrusCookieSnapshotCodec
 import pl.mojaszkola.app.session.LibrusSessionPersistence
 import pl.mojaszkola.app.session.SharedPreferencesEncryptedValueStorage
 
-/**
- * Application-scoped dependencies.
- *
- * Creating the container does not perform network requests. Network operations
- * must be invoked from a background dispatcher.
- */
+/** Application-scoped dependencies. Network operations run on a background dispatcher. */
 class AppContainer(
     filesDirectory: File,
     applicationContext: Context
@@ -42,9 +39,7 @@ class AppContainer(
         )
     }
 
-    val librusCookieJar: LibrusCookieJar by lazy {
-        LibrusCookieJar()
-    }
+    val librusCookieJar: LibrusCookieJar by lazy { LibrusCookieJar() }
 
     val librusSessionPersistence: LibrusSessionPersistence by lazy {
         LibrusSessionPersistence(
@@ -59,13 +54,18 @@ class AppContainer(
             loadCatalog = protocolCatalogRepository::refresh,
             loginAction = { catalog, login, password ->
                 val endpoints = ProtocolEndpointCatalog.from(catalog)
-                val urlResolver = ProtocolUrlResolver(catalog, endpoints)
-                val requestFactory = ProtocolAuthenticationRequestFactory(endpoints, urlResolver)
-                val transport = LibrusAuthenticationTransport(librusCookieJar)
-                LibrusLoginClient(requestFactory, transport, librusCookieJar)
+                val resolver = ProtocolUrlResolver(catalog, endpoints)
+                val factory = ProtocolAuthenticationRequestFactory(endpoints, resolver)
+                LibrusLoginClient(factory, LibrusAuthenticationTransport(librusCookieJar), librusCookieJar)
                     .login(login, password)
             },
-            sessionPersistence = librusSessionPersistence
+            sessionPersistence = librusSessionPersistence,
+            validateSession = { catalog ->
+                val endpoints = ProtocolEndpointCatalog.from(catalog)
+                val resolver = ProtocolUrlResolver(catalog, endpoints)
+                val factory = ProtocolRequestFactory(endpoints, resolver)
+                LibrusSessionValidator(factory, LibrusAuthenticationTransport(librusCookieJar)).validate()
+            }
         )
     }
 }

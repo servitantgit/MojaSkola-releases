@@ -10,15 +10,21 @@ fun interface LibrusLoginAction {
 
 sealed interface SessionRestoreResult {
     data object RestoredLocally : SessionRestoreResult
+    data object RestoredAndValidated : SessionRestoreResult
+    data object SessionExpired : SessionRestoreResult
+    data object SessionValidationUnavailable : SessionRestoreResult
+    data object SessionValidationUnknown : SessionRestoreResult
     data object NoSavedSession : SessionRestoreResult
     data object CatalogUnavailable : SessionRestoreResult
 }
 
-/** Joins catalog validation, the modeled login flow, and encrypted session storage. */
 class LibrusAuthenticationCoordinator(
     private val loadCatalog: () -> CatalogLoadResult,
     private val loginAction: LibrusLoginAction,
-    private val sessionPersistence: LibrusSessionPersistence
+    private val sessionPersistence: LibrusSessionPersistence,
+    private val validateSession: (ProtocolCatalog) -> LibrusSessionValidationResult = {
+        LibrusSessionValidationResult.Unknown
+    }
 ) {
     @Throws(IOException::class, LibrusLoginRejectedException::class, LibrusSessionNotEstablishedException::class)
     fun login(login: String, password: String): LibrusLoginSession {
@@ -41,33 +47,65 @@ class LibrusAuthenticationCoordinator(
         return session
     }
 
-    /**
-     * Restores the device-local cookie snapshot using the gateway URL from the
-     * validated catalog. This does not verify that Librus still accepts it.
-     */
+    /** Restores the encrypted snapshot and checks it against a protected Librus gateway resource. */
+    fun restoreAndValidateSession(): SessionRestoreResult {
+        val catalog = availableCatalog() ?: return if (lastCatalogFailed) {
+            SessionRestoreResult.CatalogUnavailable
+        } else {
+            SessionRestoreResult.NoSavedSession
+        }
+        val gateway = trustedGateway(catalog) ?: return SessionRestoreResult.NoSavedSession
+        if (!sessionPersistence.restoreSession(gateway)) return SessionRestoreResult.NoSavedSession
+
+        return when (validateSession(catalog)) {
+            LibrusSessionValidationResult.Valid -> SessionRestoreResult.RestoredAndValidated
+            LibrusSessionValidationResult.Unauthorized -> {
+                sessionPersistence.clear()
+                SessionRestoreResult.SessionExpired
+            }
+            LibrusSessionValidationResult.Unavailable -> SessionRestoreResult.SessionValidationUnavailable
+            LibrusSessionValidationResult.Unknown -> SessionRestoreResult.SessionValidationUnknown
+        }
+    }
+
+    /** Local-only restore retained for explicit callers; it makes no server-validity claim. */
     fun restoreSession(): SessionRestoreResult {
-        val catalog = when (val result = loadCatalog()) {
-            is CatalogLoadResult.Updated -> result.catalog
-            is CatalogLoadResult.NotModified -> result.catalog
-            is CatalogLoadResult.Cached -> result.catalog
-            is CatalogLoadResult.Failed -> return SessionRestoreResult.CatalogUnavailable
+        val catalog = availableCatalog() ?: return if (lastCatalogFailed) {
+            SessionRestoreResult.CatalogUnavailable
+        } else {
+            SessionRestoreResult.NoSavedSession
         }
-        val gateway = catalog.baseUrls["gateway"]?.toHttpUrlOrNull()
-            ?: return SessionRestoreResult.NoSavedSession
-        val host = gateway.host.lowercase()
-        if (gateway.scheme != "https" || gateway.port != 443 ||
-            (host != "librus.pl" && !host.endsWith(".librus.pl")) ||
-            gateway.encodedUsername.isNotEmpty() || gateway.encodedPassword.isNotEmpty() ||
-            gateway.fragment != null
-        ) {
-            return SessionRestoreResult.NoSavedSession
-        }
+        val gateway = trustedGateway(catalog) ?: return SessionRestoreResult.NoSavedSession
         return if (sessionPersistence.restoreSession(gateway)) {
             SessionRestoreResult.RestoredLocally
         } else {
             SessionRestoreResult.NoSavedSession
         }
     }
+
+    private var lastCatalogFailed = false
+
+    private fun availableCatalog(): ProtocolCatalog? {
+        lastCatalogFailed = false
+        return when (val result = loadCatalog()) {
+            is CatalogLoadResult.Updated -> result.catalog
+            is CatalogLoadResult.NotModified -> result.catalog
+            is CatalogLoadResult.Cached -> result.catalog
+            is CatalogLoadResult.Failed -> {
+                lastCatalogFailed = true
+                null
+            }
+        }
+    }
+
+    private fun trustedGateway(catalog: ProtocolCatalog) =
+        catalog.baseUrls["gateway"]?.toHttpUrlOrNull()?.takeIf { gateway ->
+            val host = gateway.host.lowercase()
+            gateway.scheme == "https" && gateway.port == 443 &&
+                (host == "librus.pl" || host.endsWith(".librus.pl")) &&
+                gateway.encodedUsername.isEmpty() && gateway.encodedPassword.isEmpty() &&
+                gateway.fragment == null
+        }
 
     fun logout() {
         sessionPersistence.clear()
