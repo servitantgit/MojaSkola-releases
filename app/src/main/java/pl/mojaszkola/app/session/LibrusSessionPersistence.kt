@@ -1,0 +1,48 @@
+package pl.mojaszkola.app.session
+
+import okhttp3.HttpUrl
+import pl.mojaszkola.app.protocol.LibrusCookieJar
+
+/**
+ * Connects the encrypted snapshot store to the in-memory Librus cookie jar.
+ * Only an established session can be persisted, and restored cookies are
+ * accepted only when they still form a complete session for the gateway.
+ */
+class LibrusSessionPersistence(
+    private val store: EncryptedSessionStore,
+    private val codec: LibrusCookieSnapshotCodec,
+    private val cookieJar: LibrusCookieJar
+) {
+    fun persistEstablishedSession(gatewayUrl: HttpUrl) {
+        check(cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
+            "Cannot persist an incomplete Librus session"
+        }
+        store.save(codec.encode(cookieJar.snapshotCookies()))
+    }
+
+    /**
+     * Restores a complete session atomically. Invalid, expired, corrupt, or
+     * incomplete snapshots are discarded rather than partially installed.
+     */
+    fun restoreSession(gatewayUrl: HttpUrl): Boolean {
+        val snapshot = store.load() ?: return false
+        return try {
+            val cookies = codec.decode(snapshot)
+            cookieJar.restoreCookies(cookies)
+            if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
+                true
+            } else {
+                clear()
+                false
+            }
+        } catch (_: Exception) {
+            clear()
+            false
+        }
+    }
+
+    fun clear() {
+        cookieJar.clear()
+        store.clear()
+    }
+}
