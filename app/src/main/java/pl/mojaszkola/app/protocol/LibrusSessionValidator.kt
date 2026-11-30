@@ -18,7 +18,7 @@ class LibrusSessionValidator(
     private val executor: LibrusAuthenticationExecutor
 ) {
     fun validate(): LibrusSessionValidationResult {
-        val request = requestFactory.create(USERS_ENDPOINT_ID)
+        val request = requestFactory.create(ME_ENDPOINT_ID)
         val response = try {
             executor.execute(request)
         } catch (_: IOException) {
@@ -33,7 +33,7 @@ class LibrusSessionValidator(
             response.statusCode in 500..599 -> LibrusSessionValidationResult.Unavailable
             response.statusCode !in 200..299 -> LibrusSessionValidationResult.Unknown
             !isJsonContentType(response.contentType) -> LibrusSessionValidationResult.Unknown
-            isSupportedUsersPayload(response.body) -> LibrusSessionValidationResult.Valid
+            isSupportedMePayload(response.body) -> LibrusSessionValidationResult.Valid
             else -> LibrusSessionValidationResult.Unknown
         }
     }
@@ -41,15 +41,19 @@ class LibrusSessionValidator(
     private fun isJsonContentType(value: String?): Boolean =
         value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
 
-    private fun isSupportedUsersPayload(body: String?): Boolean {
+    private fun isSupportedMePayload(body: String?): Boolean {
         if (body.isNullOrBlank()) return false
         val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return false
-        if (root is JsonArray) return true
         val objectRoot = root as? JsonObject ?: return false
-        return listOf("Users", "User", "Items").any { objectRoot[it] is JsonArray }
+        val me = objectRoot["Me"] as? JsonObject ?: return false
+        val account = me["Account"] as? JsonObject ?: return false
+        val user = me["User"] as? JsonObject ?: return false
+        val schoolClass = me["Class"]
+        return account.isNotEmpty() && user.isNotEmpty() &&
+            (schoolClass == null || schoolClass is JsonObject || schoolClass.toString() == "null")
     }
 
     companion object {
-        const val USERS_ENDPOINT_ID = "users"
+        const val ME_ENDPOINT_ID = "me"
     }
 }

@@ -14,7 +14,7 @@ class LibrusSessionValidatorTest {
           "minimumEngineVersion":"1.0.0",
           "baseUrls":{"gateway":"https://synergia.librus.pl/gateway/api/2.0"},
           "security":{"httpsOnly":true},
-          "endpoints":[{"id":"users","method":"GET","baseUrlId":"gateway","path":"/Users"}],
+          "endpoints":[{"id":"me","method":"GET","baseUrlId":"gateway","path":"/Me"}],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
         }
         """.trimIndent()
@@ -22,7 +22,7 @@ class LibrusSessionValidatorTest {
 
     private fun validator(
         status: Int = 200,
-        body: String? = """{"Users":[]}""",
+        body: String? = """{"Me":{"Account":{"Id":1},"Class":null,"Refresh":false,"User":{"Id":1}}}""",
         contentType: String? = "application/json",
         failure: IOException? = null
     ): LibrusSessionValidator {
@@ -35,10 +35,9 @@ class LibrusSessionValidatorTest {
         return LibrusSessionValidator(factory, executor)
     }
 
-    @Test fun acceptsSupportedCollectionEnvelope() {
-        assertEquals(LibrusSessionValidationResult.Valid, validator(body = """{"Users":[{"Id":1}]}""").validate())
-        assertEquals(LibrusSessionValidationResult.Valid, validator(body = "[]").validate())
-        assertEquals(LibrusSessionValidationResult.Valid, validator(body = """{"Items":[]}""").validate())
+    @Test fun acceptsCurrentUserEnvelope() {
+        assertEquals(LibrusSessionValidationResult.Valid, validator().validate())
+        assertEquals(LibrusSessionValidationResult.Valid, validator(body = """{"Me":{"Account":{"Id":1},"Class":{"Id":7},"Refresh":false,"User":{"Id":1}}}""").validate())
     }
 
     @Test fun unauthorizedMeansExpired() {
@@ -53,8 +52,9 @@ class LibrusSessionValidatorTest {
         assertEquals(LibrusSessionValidationResult.Unavailable, validator(status = 503).validate())
     }
 
-    @Test fun malformedJsonDoesNotBecomeAnEmptyCollection() {
-        assertEquals(LibrusSessionValidationResult.Unknown, validator(body = """{"Users":""").validate())
+    @Test fun malformedOrIncompleteMeDoesNotConfirmSession() {
+        assertEquals(LibrusSessionValidationResult.Unknown, validator(body = """{"Me":{"User":{}}}""").validate())
+        assertEquals(LibrusSessionValidationResult.Unknown, validator(body = """{"Me":""").validate())
     }
 
     @Test fun nonJsonResponseIsUnknown() {
