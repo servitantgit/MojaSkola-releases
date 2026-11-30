@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connected the encrypted session store, versioned cookie codec, and in-memory Librus cookie jar through an app-scoped session persistence service. Only complete sessions can be saved; invalid or incomplete snapshots are discarded, and logout clears both memory and encrypted storage.
+
 - Added a versioned, bounded cookie snapshot codec that preserves host-only/domain, path, Secure, HttpOnly, session/persistent, and expiry attributes without storing credentials.
 - Added atomic cookie-jar restoration with trusted Librus domain, path, expiry, and cookie-count validation.
 - Added synthetic round-trip, malformed-version, expired-cookie, and untrusted-domain tests for session snapshots.
