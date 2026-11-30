@@ -1,5 +1,6 @@
 package pl.mojaszkola.app.session
 
+import android.util.Base64
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -9,7 +10,7 @@ class EncryptedSessionStoreTest {
     @Test
     fun saveAndLoadRoundTripUsesEncryptedValue() {
         val storage = MemoryStorage()
-        val store = EncryptedSessionStore(storage, PrefixCipher())
+        val store = EncryptedSessionStore(storage, Base64TestCipher())
         val snapshot = """{"gateway":"https://synergia.librus.pl/","cookies":["synthetic"]}"""
 
         store.save(snapshot)
@@ -20,7 +21,7 @@ class EncryptedSessionStoreTest {
 
     @Test
     fun loadReturnsNullWhenNoSessionWasSaved() {
-        val store = EncryptedSessionStore(MemoryStorage(), PrefixCipher())
+        val store = EncryptedSessionStore(MemoryStorage(), Base64TestCipher())
 
         assertNull(store.load())
     }
@@ -28,7 +29,7 @@ class EncryptedSessionStoreTest {
     @Test
     fun clearRemovesPersistedSession() {
         val storage = MemoryStorage()
-        val store = EncryptedSessionStore(storage, PrefixCipher())
+        val store = EncryptedSessionStore(storage, Base64TestCipher())
         store.save("synthetic-session")
 
         store.clear()
@@ -39,7 +40,7 @@ class EncryptedSessionStoreTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun saveRejectsBlankSnapshot() {
-        EncryptedSessionStore(MemoryStorage(), PrefixCipher()).save(" ")
+        EncryptedSessionStore(MemoryStorage(), Base64TestCipher()).save(" ")
     }
 
     private class MemoryStorage : EncryptedValueStorage {
@@ -49,11 +50,11 @@ class EncryptedSessionStoreTest {
         override fun delete() { value = null }
     }
 
-    private class PrefixCipher : SessionCipher {
-        override fun encrypt(plaintext: String): String = "encrypted:$plaintext"
-        override fun decrypt(ciphertext: String): String {
-            require(ciphertext.startsWith("encrypted:"))
-            return ciphertext.removePrefix("encrypted:")
-        }
+    private class Base64TestCipher : SessionCipher {
+        override fun encrypt(plaintext: String): String =
+            Base64.encodeToString(plaintext.toByteArray(Charsets.UTF_8), Base64.NO_WRAP)
+
+        override fun decrypt(ciphertext: String): String =
+            String(Base64.decode(ciphertext, Base64.NO_WRAP), Charsets.UTF_8)
     }
 }
