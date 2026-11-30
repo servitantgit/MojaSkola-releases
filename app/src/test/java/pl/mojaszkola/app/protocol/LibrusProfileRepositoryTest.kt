@@ -40,6 +40,7 @@ class LibrusProfileRepositoryTest {
         assertEquals("""{"Id":2}""", result.profile.user.toString())
         assertNull(result.profile.schoolClass)
         assertEquals("false", result.profile.refresh.content)
+        assertNull(result.profile.displayName)
     }
 
     @Test fun parsesClassWhenPresent() {
@@ -47,6 +48,27 @@ class LibrusProfileRepositoryTest {
             .load() as LibrusProfileResult.Success
         assertEquals("""{"Id":7}""", result.profile.schoolClass.toString())
         assertEquals("0", result.profile.refresh.content)
+        assertNull(result.profile.displayName)
+    }
+
+
+    @Test fun extractsCurrentUserDisplayName() {
+        val result = repository(
+            body = """{"Me":{"Account":{"Id":1},"Class":null,"Refresh":false,"User":{"FirstName":"Jan","LastName":"Kowalski"}}}"""
+        ).load() as LibrusProfileResult.Success
+        assertEquals("Jan Kowalski", result.profile.displayName)
+    }
+
+    @Test fun trimsAndOmitsIncompleteDisplayName() {
+        val trimmed = repository(
+            body = """{"Me":{"Account":{},"Class":null,"Refresh":0,"User":{"FirstName":"  Anna ","LastName":" Nowak "}}}"""
+        ).load() as LibrusProfileResult.Success
+        assertEquals("Anna Nowak", trimmed.profile.displayName)
+
+        val incomplete = repository(
+            body = """{"Me":{"Account":{},"Class":null,"Refresh":0,"User":{"FirstName":"Anna","LastName":""}}}"""
+        ).load() as LibrusProfileResult.Success
+        assertEquals("Anna", incomplete.profile.displayName)
     }
 
     @Test fun unauthorizedIsDistinct() {

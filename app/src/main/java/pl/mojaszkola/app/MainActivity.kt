@@ -242,9 +242,10 @@ private suspend fun loadProfile(
 ) {
     onLoading(true)
     try {
+        val result = onLoadProfile()
         onStatus(
-            when (onLoadProfile()) {
-                is LibrusProfileResult.Success -> "Профіль Librus отримано. Деталі профілю будуть додані після перевірки полів відповіді API."
+            when (result) {
+                is LibrusProfileResult.Success -> result.profile.displayName ?: "Профіль Librus отримано."
                 LibrusProfileResult.Unauthorized -> {
                     onUnauthorized()
                     "Сесія Librus завершилася. Потрібно увійти знову."

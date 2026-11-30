@@ -9,7 +9,8 @@ data class LibrusProfile(
     val account: JsonObject,
     val user: JsonObject,
     val schoolClass: JsonObject?,
-    val refresh: JsonPrimitive
+    val refresh: JsonPrimitive,
+    val displayName: String?
 )
 
 sealed interface LibrusProfileResult {
@@ -68,8 +69,18 @@ class LibrusProfileRepository(
         if (!refresh.isString && refresh.content.toBooleanStrictOrNull() == null &&
             refresh.content.toLongOrNull() == null && refresh.content.toDoubleOrNull() == null
         ) return null
-        return LibrusProfile(account, user, schoolClass, refresh)
+        val firstName = user.stringField("FirstName")
+        val lastName = user.stringField("LastName")
+        val displayName = listOfNotNull(firstName, lastName).joinToString(" ").takeIf { it.isNotBlank() }
+        return LibrusProfile(account, user, schoolClass, refresh, displayName)
     }
+
+    private fun JsonObject.stringField(name: String): String? =
+        (this[name] as? JsonPrimitive)
+            ?.takeIf { it.isString }
+            ?.content
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
 
     companion object {
         const val ENDPOINT_ID = "me"
