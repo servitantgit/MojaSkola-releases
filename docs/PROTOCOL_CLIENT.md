@@ -62,7 +62,7 @@ The resolver returns an OkHttp `HttpUrl`. `ProtocolRequestFactory` builds an OkH
 - Exposes a session check that requires both `DZIENNIKSID` and `SDZIENNIKSID` to match the Synergia gateway URL.
 - Keeps cookies in memory only; persistent storage and authentication-client integration are not implemented.
 
-`LibrusRedirectResolver` validates redirect locations before a caller follows them. It supports relative and absolute locations, requires HTTPS on `librus.pl` or a subdomain at the default port, rejects URL credentials/fragments, and permits no more than ten redirect hops. It does not execute the next request; the authentication flow must convert redirects to GET and must not forward sensitive headers across hosts.
+`LibrusLoginResponseParser` reads the optional OAuth `goTo` field, falls back to the HTTP `Location` header, and recognizes an explicit `status: error` response. A selected destination is resolved against the API root and validated by `LibrusRedirectResolver`; untrusted or insecure destinations are rejected. Invalid/non-JSON response bodies remain compatible with the observed FSC behavior and may still use the Location header.\n\n`LibrusRedirectResolver` validates redirect locations before a caller follows them. It supports relative and absolute locations, requires HTTPS on `librus.pl` or a subdomain at the default port, rejects URL credentials/fragments, and permits no more than ten redirect hops. It does not execute the next request; the authentication flow must convert redirects to GET and must not forward sensitive headers across hosts.
 
 This cookie jar is not yet used to execute the OAuth login. `ProtocolHttpExecutor` remains credential-free, accepts only bodyless GET requests, and does not follow redirects.
 

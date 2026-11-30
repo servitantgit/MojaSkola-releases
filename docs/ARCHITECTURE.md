@@ -37,7 +37,7 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 
 `LibrusCookieJar` stores cookies only in memory and only when received from a trusted HTTPS Librus host. It relies on OkHttp's cookie matching for domain, path, expiry, and Secure attributes, and it rejects cookie domains outside `librus.pl`. The required `DZIENNIKSID` and `SDZIENNIKSID` cookies count as an established session only when both match the Synergia gateway URL. This jar does not persist cookies and is not yet connected to an authentication HTTP client.
 
-`LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. The caller must issue a new GET after a redirect, as declared by the FSC reference flow. The resolver does not execute requests or forward headers.
+`LibrusRedirectResolver` resolves relative or absolute redirect locations without network I/O. It validates both source and target URLs against the HTTPS Librus host boundary and rejects chains beyond ten hops. `LibrusLoginResponseParser` extracts the optional `goTo` destination from the OAuth JSON response, falls back to the HTTP Location header, validates the selected target through the redirect resolver, and surfaces an explicit Librus login rejection. Neither component executes requests.
 
 Authentication execution and session-cookie transport must be integrated and tested together before the login request can be sent.
 
@@ -111,5 +111,5 @@ Do not run frequent automated logins against the upstream service.
 - [x] Bounded, credential-free GET HTTP execution added with redirect/cookie blocking and response-size limits.
 - [x] Dedicated, non-executing OAuth login request builder added with fixed endpoint validation.
 - [x] In-memory Librus cookie jar added with trusted-domain and native cookie-matching enforcement.
-- [ ] Authentication execution, manual redirects, and trusted session-cookie transport.
+- [x] OAuth login response parsing and trusted destination validation.\n- [ ] Authentication execution, manual redirects, and trusted session-cookie transport.
 - [ ] Persistent local session storage and first data modules.
