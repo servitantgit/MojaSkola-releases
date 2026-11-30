@@ -1,0 +1,129 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import okhttp3.CookieJar
+import okhttp3.Headers
+import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okio.Buffer
+
+data class LibrusAuthenticationHttpResponse(
+    val statusCode: Int,
+    val body: String?,
+    val contentType: String?,
+    val location: String?,
+    val finalUrl: HttpUrl
+)
+
+/**
+ * Executes the bounded Librus authentication HTTP flow.
+ *
+ * Redirects are handled one hop at a time. Every destination is validated
+ * before a request is made, and every redirect is converted to a header-free
+ * GET. OkHttp obtains cookies from the supplied host/path-aware cookie jar.
+ */
+class LibrusAuthenticationTransport(
+    private val cookieJar: LibrusCookieJar,
+    private val redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver()
+) {
+    private val client = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .cookieJar(cookieJar)
+        .callTimeout(30, TimeUnit.SECONDS)
+        .build()
+
+    @Throws(IOException::class)
+    fun execute(request: Request): LibrusAuthenticationHttpResponse {
+        validateInitialRequest(request)
+        var currentRequest = request
+        var followedRedirects = 0
+
+        while (true) {
+            client.newCall(currentRequest).execute().use { response ->
+                val location = response.header("Location")
+                val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
+
+                if (isRedirect) {
+                    val target = redirectResolver.resolve(
+                        currentRequest.url,
+                        location,
+                        followedRedirects
+                    )
+                    currentRequest = createRedirectRequest(target)
+                    followedRedirects++
+                    return@use
+                }
+
+                val body = readBoundedBody(response.body?.source())
+                return LibrusAuthenticationHttpResponse(
+                    statusCode = response.code,
+                    body = body,
+                    contentType = response.header("Content-Type"),
+                    location = location,
+                    finalUrl = currentRequest.url
+                )
+            }
+        }
+    }
+
+    private fun validateInitialRequest(request: Request) {
+        redirectResolver.resolve(request.url, request.url.toString())
+
+        if (request.method != "GET" && request.method != "POST") {
+            throw CatalogValidationException("Unsupported Librus authentication method")
+        }
+        if (request.method == "POST") {
+            val url = request.url
+            if (url.host != LOGIN_HOST || url.encodedPath != LOGIN_PATH ||
+                url.queryParameterNames != setOf(CLIENT_ID_PARAMETER) ||
+                url.queryParameter(CLIENT_ID_PARAMETER) != CLIENT_ID ||
+                request.body?.contentType()?.let { it.type == "application" && it.subtype == "x-www-form-urlencoded" } != true
+            ) {
+                throw CatalogValidationException("Unsupported Librus authentication POST request")
+            }
+        }
+
+        val allowedHeaders = setOf(
+            "accept",
+            "content-type",
+            "origin",
+            "referer",
+            "x-requested-with"
+        )
+        if (request.headers.names().any { it.lowercase() !in allowedHeaders }) {
+            throw CatalogValidationException("Authentication request contains unsupported headers")
+        }
+    }
+
+    internal fun createRedirectRequest(target: HttpUrl): Request =
+        Request.Builder()
+            .url(target)
+            .get()
+            .headers(Headers.Builder().build())
+            .build()
+
+    private fun readBoundedBody(source: okio.BufferedSource?): String? {
+        if (source == null) return null
+        val buffer = Buffer()
+        while (buffer.size <= MAX_RESPONSE_BYTES.toLong()) {
+            val remaining = MAX_RESPONSE_BYTES.toLong() + 1 - buffer.size
+            if (source.read(buffer, remaining) == -1L) break
+        }
+        if (buffer.size > MAX_RESPONSE_BYTES) {
+            throw IOException("Librus authentication response is too large")
+        }
+        return buffer.readByteArray().toString(Charsets.UTF_8)
+    }
+
+    companion object {
+        const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private val REDIRECT_STATUS_RANGE = 300..399
+        private const val LOGIN_HOST = "api.librus.pl"
+        private const val LOGIN_PATH = "/OAuth/Authorization"
+        private const val CLIENT_ID_PARAMETER = "client_id"
+        private const val CLIENT_ID = "46"
+    }
+}
