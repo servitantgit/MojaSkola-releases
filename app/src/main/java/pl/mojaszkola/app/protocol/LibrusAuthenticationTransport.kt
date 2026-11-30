@@ -2,6 +2,7 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import okhttp3.CookieJar
 import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -24,7 +25,7 @@ data class LibrusAuthenticationHttpResponse(
  * GET. OkHttp obtains cookies from the supplied host/path-aware cookie jar.
  */
 class LibrusAuthenticationTransport internal constructor(
-    cookieJar: LibrusCookieJar,
+    cookieJar: CookieJar,
     private val redirectResolver: LibrusRedirectResolver,
     baseClient: OkHttpClient
 ) {
