@@ -43,8 +43,14 @@ jobs:
           echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=mojaszkola" >> "$GITHUB_ENV"
           echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=${{ secrets.MOJASZKOLA_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
 
-      - name: Build release APK and run unit tests
-        run: ./gradlew assembleRelease testDebugUnitTest
+      - name: Build and run unit tests
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            ./gradlew assembleRelease testDebugUnitTest
+          else
+            ./gradlew assembleDebug testDebugUnitTest
+          fi
 
       - name: Verify signed release APK
         if: startsWith(github.ref, 'refs/tags/')
