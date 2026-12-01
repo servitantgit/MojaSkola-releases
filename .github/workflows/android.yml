@@ -30,11 +30,14 @@ jobs:
       - name: Build and test
         run: ./gradlew assembleDebug testDebugUnitTest
 
+      - name: Name APK with app version
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/mojaszkola-0.1.2-debug.apk
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: mojaszkola-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: mojaszkola-0.1.2-debug-apk
+          path: app/build/outputs/apk/debug/mojaszkola-0.1.2-debug.apk
           if-no-files-found: error
           retention-days: 14
 
