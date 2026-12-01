@@ -364,7 +364,7 @@ private fun HomeworkContent(
 ) {
     var showPast by remember(selectedKind) { mutableStateOf(false) }
     val selectedItems = items.filter { it.kind == selectedKind }
-    val sections = splitHomeworkItems(selectedItems)
+    val sections = splitHomeworkItems(selectedItems, nearestFirst = selectedKind == "exam")
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading("Домашні та контрольні")
