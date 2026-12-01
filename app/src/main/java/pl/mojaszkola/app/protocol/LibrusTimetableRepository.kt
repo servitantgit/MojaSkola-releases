@@ -284,9 +284,9 @@ class LibrusTimetableRepository(
         val collection = when (root) {
             is JsonArray -> root.toList()
             is JsonObject -> {
-                val source = objectRoot?.get("Resources") as? JsonObject
-                val value = collectionKeys.firstNotNullOfOrNull { objectRoot[it] ?: source?.get(it) }
-                    ?: objectRoot["Items"] ?: root
+                val source = root["Resources"] as? JsonObject
+                val value = collectionKeys.firstNotNullOfOrNull { root[it] ?: source?.get(it) }
+                    ?: root["Items"] ?: root
                 when (value) {
                     is JsonArray -> value.toList()
                     is JsonObject -> value.values.toList()
