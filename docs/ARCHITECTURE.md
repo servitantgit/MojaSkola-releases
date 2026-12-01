@@ -173,6 +173,15 @@ The grades repository resolves subject names from each response's embedded `Reso
 The grades screen offers an optional “Додані цього тижня” filter. Its range starts on Monday and ends on the current date, including Saturday and Sunday. Thus on Tuesday it includes Monday and Tuesday only; on Saturday it includes Monday through Saturday, and on Sunday it includes the full Monday–Sunday period. The filter uses the API's addition timestamp fields (`AddDate`, `AddedDate`, `Created`, or `CreatedAt`) kept separately from the grade's display date. Records without a valid addition date are not included in this filter.
 
 
+### Account settings and child-specific dashboard
+
+The bottom navigation has five destinations: overview, timetable, grades, homework, and settings. The settings destination contains the active child's display name and school-day status, per-module last-successful-update times, manual refresh, automatic refresh interval, saved-account switching, and the add-child action. Account switching and add-child controls are not shown on the other dashboard destinations. The settings view is scoped to the currently selected Librus account.
+
+### Homework subject inference across timetable weeks
+
+Librus homework assignments do not reliably include a subject. When a direct subject reference/name cannot be resolved, the app resolves the assignment teacher through embedded resources or the global `/Users` directory and infers the subject from that teacher's lessons across both the current and following timetable weeks, matching FSC's `buildTeacherSubjectMap([current, next])` behavior and the independent `ha-librus-synergia` implementation. A subject is assigned only when the teacher is associated with exactly one distinct subject across both weeks; ambiguous teachers remain without an inferred subject. The overview's upcoming assignments and the full homework list consume the same resolved homework model.
+
+
 ## Data freshness and manual refresh
 
 Each encrypted Room module-cache record retains the timestamp of its last successful write. The app exposes this timestamp through the account-scoped cache without decrypting or displaying the payload. The authenticated dashboard shows the last successful cache update time for timetable (the currently selected week), grades, and homework; a missing timestamp is shown as not yet updated. Times are rendered in the device's local time zone.
