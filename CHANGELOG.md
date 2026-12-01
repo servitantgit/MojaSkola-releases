@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.2] - 2026-12-01
+
+- Fix homework subject inference by building teacher-to-subject mappings from both the current and next timetable weeks, matching FSC and the independent ha-librus-synergia client.
+- Move the child-specific school-day summary, data freshness, manual refresh, automatic refresh settings, account switching, and add-child action into the dedicated Settings tab.
+- Show the active child's display name in the school-day settings section.
+- Bump Android `versionName` to `0.1.2` and `versionCode` to `3`; name the CI APK artifact with the version.
+
 ## [0.1.1] - 2026-12-01
 
 - Bump Android `versionName` to `0.1.1` and `versionCode` to `2` for the next installable build.
