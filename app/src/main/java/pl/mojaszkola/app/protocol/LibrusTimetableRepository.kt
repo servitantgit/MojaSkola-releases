@@ -2,6 +2,8 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.time.LocalDate
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -95,13 +97,14 @@ class LibrusTimetableRepository(
 
     /** Load optional substitution records using the catalog's primary and fallback endpoints. */
     private fun loadSubstitutions(weekStart: String): SubstitutionLoadResult {
-        val endpoints = listOf(ENDPOINT_SUBSTITUTIONS to true, ENDPOINT_SUBSTITUTIONS_CALENDAR to false)
-        for ((endpointId, acceptsWeek) in endpoints) {
+        val attempts = listOf(
+            ENDPOINT_SUBSTITUTIONS to emptyMap(),
+            ENDPOINT_SUBSTITUTIONS to mapOf(WEEK_START_PARAMETER to weekStart),
+            ENDPOINT_SUBSTITUTIONS_CALENDAR to emptyMap()
+        )
+        for ((endpointId, queryParameters) in attempts) {
             val request = try {
-                requestFactory.create(
-                    endpointId = endpointId,
-                    queryParameters = if (acceptsWeek) mapOf(WEEK_START_PARAMETER to weekStart) else emptyMap()
-                )
+                requestFactory.create(endpointId = endpointId, queryParameters = queryParameters)
             } catch (_: CatalogValidationException) { continue }
             val response = try { executor.execute(request) }
             catch (_: IOException) { continue }
@@ -179,19 +182,58 @@ class LibrusTimetableRepository(
     private data class SubstitutionValues(val teacher: String?, val originalTeacher: String?, val subject: String?, val originalSubject: String?, val note: String?)
 
     private fun substitutionDate(record: JsonObject): String? {
-        val raw = listOf("Date", "date", "Day", "day", "LessonDate", "lessonDate", "From", "from", "StartDate", "startDate")
-            .firstNotNullOfOrNull { (record[it] as? JsonPrimitive)?.content }
-            ?: ((record["Lesson"] as? JsonObject)?.get("Date") as? JsonPrimitive)?.content ?: return null
+        val keys = listOf("Date", "date", "Day", "day", "LessonDate", "lessonDate", "From", "from", "StartDate", "startDate")
+        val direct = keys.firstNotNullOfOrNull { normalizeSubstitutionDate(record[it]) }
+            ?: (record["Lesson"] as? JsonObject)?.let { lesson ->
+                keys.firstNotNullOfOrNull { normalizeSubstitutionDate(lesson[it]) }
+            }
+        if (direct != null) return direct
+
+        fun nested(element: JsonElement, depth: Int): String? {
+            if (depth > 3) return null
+            return when (element) {
+                is JsonObject -> element.entries.firstNotNullOfOrNull { (key, value) ->
+                    val ignored = key.contains("teacher", true) || key.contains("subject", true) ||
+                        key.contains("classroom", true) || key.contains("name", true) ||
+                        key.equals("id", true) || key.contains("url", true) ||
+                        key.contains("note", true) || key.contains("reason", true)
+                    if (ignored) null else nested(value, depth + 1)
+                }
+                is JsonArray -> element.firstNotNullOfOrNull { nested(it, depth + 1) }
+                is JsonPrimitive -> normalizeSubstitutionDate(element)
+                else -> null
+            }
+        }
+        return nested(record, 0)
+    }
+
+    private fun normalizeSubstitutionDate(value: JsonElement?): String? {
+        val raw = (value as? JsonPrimitive)?.content?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         if (DATE_KEY_PATTERN.matches(raw)) return raw
-        val match = SUBSTITUTION_DATE_PATTERN.matchEntire(raw) ?: return null
-        return "${match.groupValues[3]}-${match.groupValues[2].padStart(2, '0')}-${match.groupValues[1].padStart(2, '0')}"
+        val dmy = SUBSTITUTION_DATE_PATTERN.matchEntire(raw)
+        if (dmy != null) {
+            val year = dmy.groupValues[3].toIntOrNull() ?: return null
+            if (year < 2000) return null
+            return "${dmy.groupValues[3]}-${dmy.groupValues[2].padStart(2, '0')}-${dmy.groupValues[1].padStart(2, '0')}"
+        }
+        if (raw.matches(Regex("^\\d{9,13}$"))) {
+            val numeric = raw.toLongOrNull() ?: return null
+            val millis = if (numeric < 1_000_000_000_000L) numeric * 1000 else numeric
+            return runCatching { Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString() }
+                .getOrNull()?.takeIf { it.substringBefore('-').toIntOrNull()?.let { year -> year >= 2000 } == true }
+        }
+        if (raw.length > 10 && DATE_KEY_PATTERN.matches(raw.take(10))) return raw.take(10)
+        return null
     }
 
     private fun substitutionNumber(record: JsonObject): Int? {
         val lesson = record["Lesson"] as? JsonObject
-        return listOf("LessonNo", "lessonNo", "LessonNumber", "lesson_number", "Period", "period", "OrgLessonNo", "HourNo", "hourNo", "No", "no")
+        return listOf("LessonNo", "lessonNo", "LessonNumber", "lesson_number", "Period", "period",
+            "OrgLessonNo", "HourNo", "hourNo", "No", "no")
             .firstNotNullOfOrNull { (record[it] as? JsonPrimitive)?.content?.toIntOrNull() }
-            ?: listOf("Number", "No", "LessonNo").firstNotNullOfOrNull { (lesson?.get(it) as? JsonPrimitive)?.content?.toIntOrNull() }
+            ?: listOf("Number", "No", "LessonNo").firstNotNullOfOrNull {
+                (lesson?.get(it) as? JsonPrimitive)?.content?.toIntOrNull()
+            }
     }
     private fun parseWeek(weekStart: String, body: String?): LibrusTimetableWeek? {
         if (body.isNullOrBlank()) return null

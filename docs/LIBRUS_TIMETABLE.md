@@ -20,7 +20,7 @@ The normalization follows the existing FSC implementation in `functions/lib/libr
 
 ## Substitution enrichment
 
-After a valid timetable response, the repository requests the catalog-declared `/Substitutions?weekStart=YYYY-MM-DD` endpoint. If it returns no usable records or is unavailable, the repository tries the declared `/Calendars/Substitutions` fallback. Supported collection forms include named arrays and date-keyed maps. Records are matched to lessons by ISO date and lesson number, then used to apply replacement subject/teacher values while preserving original values and any substitution note.
+After a valid timetable response, the repository follows the FSC lookup order: `/Substitutions` without a query, then `/Substitutions?weekStart=YYYY-MM-DD`, then the declared `/Calendars/Substitutions` fallback. Substitution dates support ISO dates, date-time prefixes, day-month-year strings, Unix timestamps, and bounded nested date fields. Supported collection forms include named arrays and date-keyed maps. Records are matched to lessons by ISO date and lesson number, then used to apply replacement subject/teacher values while preserving original values and any substitution note.
 
 A 401 from either substitution endpoint is treated as an expired session. Other substitution endpoint failures do not discard an otherwise valid timetable. The implementation is a bounded subset of FSC parsing: it does not guess undocumented fields or claim complete parity with FSC.
 

@@ -174,7 +174,7 @@ class LibrusTimetableRepositoryTest {
                 "/gateway/api/2.0/Timetables" ->
                     LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
                 "/gateway/api/2.0/Substitutions" -> {
-                    assertEquals("2026-11-30", request.url.queryParameter("weekStart"))
+                    assertEquals(null, request.url.queryParameter("weekStart"))
                     LibrusAuthenticationHttpResponse(
                         200,
                         """{"Substitutions":[{"Date":"2026-11-30","LessonNo":1,
@@ -236,6 +236,28 @@ class LibrusTimetableRepositoryTest {
 
         assertTrue(repository.load("2026-11-30") is LibrusTimetableResult.Success)
         assertTrue(requests.contains("/gateway/api/2.0/Calendars/Substitutions"))
+    }
+
+
+    @Test fun supportsNestedDateFieldsInSubstitutionRecords() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":3,"Subject":{"Name":"Physics"},"Teacher":{"Name":"Jan"}
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Timetables" ->
+                    LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+                "/gateway/api/2.0/Substitutions" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Substitutions":[
+                      {"Lesson":{"Date":"30.11.2026","LessonNo":3},"Teacher":{"Name":"Anna"}}
+                    ]}""", "application/json", null, request.url)
+                else -> error("Unexpected request: ${request.url}")
+            }
+        })
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Anna", lesson.teacher)
+        assertEquals("Jan", lesson.originalTeacher)
     }
 
     @Test fun unauthorizedSubstitutionResponseExpiresTheSession() {
