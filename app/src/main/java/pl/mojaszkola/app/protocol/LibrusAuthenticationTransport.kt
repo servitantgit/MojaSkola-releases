@@ -25,8 +25,9 @@ fun interface LibrusAuthenticationExecutor {
  * Executes the bounded Librus authentication HTTP flow.
  *
  * Redirects are handled one hop at a time. Every destination is validated
- * before a request is made, and every redirect is converted to a header-free
- * GET. OkHttp obtains cookies from the supplied host/path-aware cookie jar.
+ * before a request is made, and every redirect is converted to a GET without
+ * forwarding credentials or arbitrary headers. A fixed browser User-Agent is
+ * retained, and OkHttp obtains cookies from the supplied host/path-aware jar.
  */
 class LibrusAuthenticationTransport internal constructor(
     cookieJar: CookieJar,
