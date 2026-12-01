@@ -74,6 +74,16 @@ class AppContainer(
     fun accountScopedModuleCache(accountId: LibrusAccountId): AccountScopedModuleCache =
         AccountScopedModuleCache(moduleCache, accountId)
 
+    /** Last successful cache write for each dashboard module, isolated to the selected account. */
+    fun dashboardFreshness(accountId: String?, weekStart: String): Map<String, Long?> {
+        val modules = listOf("profile" to "current", "class" to "current", "timetable" to weekStart,
+            "grades" to "current", "homework" to "current")
+        val cache = accountId?.let { accountScopedModuleCache(LibrusAccountId.fromValue(it)) }
+        return modules.associate { (module, key) ->
+            module to if (cache == null) moduleCache.updatedAt(module, key) else cache.updatedAt(module, key)
+        }
+    }
+
     val moduleCache: EncryptedModuleCache by lazy {
         EncryptedModuleCache(RoomModuleCacheStorage(cacheDatabase.moduleCacheDao()), AndroidKeystoreCacheCipher())
     }
