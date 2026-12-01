@@ -171,6 +171,8 @@ The authenticated Compose screen is organized as a compact dashboard with five d
 
 Account-scoped Librus transports persist the encrypted cookie snapshot after every HTTP response, including redirect responses, once both required gateway session cookies are present. This keeps the saved snapshot synchronized with cookies rotated by Librus during normal authenticated requests, rather than persisting only the cookies captured at login. Incomplete cookie sets are never written as established sessions. A synthetic persistence test verifies that a rotated session cookie survives a restore.
 
+Timetable normalization also loads the catalog-declared global `/Subjects`, `/Users`, and `/Classrooms` directories, matching FSC's `fetchDirectoryMaps` flow. These optional directories supplement embedded timetable and substitution resources and are used both when parsing the original timetable and when enriching substitutions. A directory failure does not invalidate a valid timetable response.
+
 ### Timetable substitution resource resolution
 
 Substitution records may return a partial `Resources` directory. The timetable repository merges the timetable and substitution resource indexes before resolving replacement and original subjects, teachers, and classrooms; entries from the substitution response take precedence for duplicate IDs. Candidate fields are resolved one by one, so an unresolved non-null field does not prevent trying the next supported FSC-compatible field. Original values remain separate from replacement values, and the timetable's original classroom remains available when the substitution payload omits a classroom change. Regression tests cover partial resource directories and unresolved-first candidate fallback using synthetic data.
