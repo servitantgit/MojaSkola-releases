@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -142,6 +144,12 @@ private fun MojaSzkolaApp(
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var diagnosticMessage by remember { mutableStateOf<String?>(null) }
+    fun reportStatus(message: String) {
+        if (listOf("не вдалося", "тимчасово недоступ", "не розпізнати", "завершилася").any { message.contains(it, ignoreCase = true) }) {
+            diagnosticMessage = message
+        }
+    }
     var authenticated by remember { mutableStateOf(false) }
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
@@ -173,28 +181,23 @@ private fun MojaSzkolaApp(
             when (onRestoreSession()) {
                 SessionRestoreResult.RestoredAndValidated -> {
                     authenticated = true
-                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
-                        authenticated = false
-                        scope.launch { onLogout() }
+                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
+                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Сесія не видаляється автоматично. Перевірте доступ до цього облікового запису."
                     }
                     val refreshedAccountSnapshot = onAccountSnapshot()
                     accounts = refreshedAccountSnapshot.accounts
                     if (profileAuthorized) {
-                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
-                            authenticated = false
-                            scope.launch { onLogout() }
+                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
+                            diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
-                        if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
-                            authenticated = false
-                            scope.launch { onLogout() }
+                        if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
+                            diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
-                        if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
-                            authenticated = false
-                            scope.launch { onLogout() }
+                        if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
+                            diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
-                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
-                            authenticated = false
-                            scope.launch { onLogout() }
+                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                            diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
                     }
                 }
@@ -269,26 +272,26 @@ private fun MojaSzkolaApp(
                                                 val refreshed = onAccountSnapshot()
                                                 accounts = refreshed.accounts
                                                 activeAccountId = refreshed.activeAccountId
-                                                val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
+                                                val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
                                                     authenticated = false
                                                     scope.launch { onLogout() }
                                                 }
                                                 val refreshedAccountSnapshot = onAccountSnapshot()
                                                 accounts = refreshedAccountSnapshot.accounts
                                                 if (profileAuthorized) {
-                                                    val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                                                    val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
                                                         authenticated = false
                                                         scope.launch { onLogout() }
                                                     }
-                                                    if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                                    if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                                         authenticated = false
                                                         scope.launch { onLogout() }
                                                     }
-                                                    if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
+                                                    if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                                         authenticated = false
                                                         scope.launch { onLogout() }
                                                     }
-                                                    if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
+                                                    if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                                         authenticated = false
                                                         scope.launch { onLogout() }
                                                     }
@@ -351,7 +354,7 @@ private fun MojaSzkolaApp(
                                 timetable = null
                                 timetableStatus = null
                                 scope.launch {
-                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                         authenticated = false
                                         scope.launch { onLogout() }
                                     }
@@ -365,7 +368,7 @@ private fun MojaSzkolaApp(
                                 timetable = null
                                 timetableStatus = null
                                 scope.launch {
-                                    loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                    loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                         authenticated = false
                                         scope.launch { onLogout() }
                                     }
@@ -378,7 +381,7 @@ private fun MojaSzkolaApp(
                                 val targetWeek = LocalDate.parse(weekStart).plusWeeks(1).toString()
                                 weekStart = targetWeek
                                 scope.launch {
-                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                         authenticated = false
                                         scope.launch { onLogout() }
                                     }
@@ -523,26 +526,26 @@ private fun MojaSzkolaApp(
                                         addingAccount = false
                                         authenticated = true
                                         password = ""
-                                        val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
+                                        val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
                                             authenticated = false
                                             scope.launch { onLogout() }
                                         }
                                         val refreshedAccountSnapshot = onAccountSnapshot()
                                         accounts = refreshedAccountSnapshot.accounts
                                         if (profileAuthorized) {
-                                            val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                                            val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
-                                            if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                            if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
-                                            if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
+                                            if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
-                                            if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
+                                            if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
@@ -550,13 +553,17 @@ private fun MojaSzkolaApp(
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: LibrusLoginRejectedException) {
-                                        errorMessage = "Librus не прийняв логін або пароль."
+                                        errorMessage = "Librus не прийняв логін або пароль. Перевірте облікові дані."
+                                        diagnosticMessage = errorMessage
                                     } catch (_: LibrusSessionNotEstablishedException) {
-                                        errorMessage = "Не вдалося підтвердити сесію Librus."
+                                        errorMessage = "Не вдалося підтвердити сесію Librus: після входу не отримано повний набір сесійних cookie."
+                                        diagnosticMessage = errorMessage
                                     } catch (_: IOException) {
-                                        errorMessage = "Не вдалося з’єднатися з Librus. Перевірте інтернет."
-                                    } catch (_: Exception) {
-                                        errorMessage = "Не вдалося виконати вхід. Спробуйте пізніше."
+                                        errorMessage = "Помилка мережі під час входу до Librus. Перевірте інтернет або спробуйте пізніше."
+                                        diagnosticMessage = errorMessage
+                                    } catch (error: Exception) {
+                                        errorMessage = "Не вдалося виконати вхід. Перевірте діагностичне повідомлення."
+                                        diagnosticMessage = "Неочікувана помилка під час входу. Тип: ${error::class.java.simpleName}. Текст помилки не містить даних відповіді сервера."
                                     } finally {
                                         loading = false
                                     }
@@ -571,6 +578,16 @@ private fun MojaSzkolaApp(
                 }
             }
         }
+    }
+    diagnosticMessage?.let { message ->
+        AlertDialog(
+            onDismissRequest = { diagnosticMessage = null },
+            title = { Text("Діагностика MojaSzkola") },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(onClick = { diagnosticMessage = null }) { Text("Закрити") }
+            }
+        )
     }
 }
 
