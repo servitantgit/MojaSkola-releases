@@ -94,7 +94,7 @@ class LibrusTimetableRepository(
                 when (val substitutions = loadSubstitutions(weekStart)) {
                     SubstitutionLoadResult.Unauthorized -> LibrusTimetableResult.Unauthorized
                     is SubstitutionLoadResult.Records -> {
-                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources))
+                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources ?: week.resources))
                         runCatching { cache?.write(enriched) }
                         LibrusTimetableResult.Success(enriched)
                     }
