@@ -45,6 +45,8 @@ The protocol layer currently converts validated endpoint entries into typed, ine
 
 `LibrusLoginClient` coordinates the login request, parses the OAuth response destination, follows any additional validated `goTo` destination as a header-free GET, detects destination loops, and reports success only when both required session cookies match the final URL and the final HTTP status is successful. It clears the in-memory cookie jar before each attempt so stale cookies cannot make a failed login appear successful. `LibrusSessionPersistence` connects the cookie jar, versioned snapshot codec, and encrypted store: it saves only when both required cookies match the gateway URL, restores the complete cookie set atomically, rejects incomplete/corrupt/expired snapshots, and clears both memory and encrypted storage on logout or invalid restoration. `AppContainer` exposes one application-scoped cookie jar and persistence service. The login client and persistence service are connected through `LibrusAuthenticationCoordinator`. `AppContainer` builds the request factory and authentication transport from the validated catalog and supplies the same application-scoped cookie jar to both transport and persistence. The Compose login screen invokes the coordinator on `Dispatchers.IO`, clears the password field after success, and presents generic network/authentication errors without exposing raw response bodies. A successful login persists the complete cookie snapshot using the encrypted store. On startup, the Compose screen asks the coordinator to refresh/reuse the validated catalog and restore the encrypted cookie snapshot on `Dispatchers.IO`. A restored session is checked with the catalog-declared `me` endpoint using the shared cookie jar and bounded authentication transport. A 2xx JSON response with a supported current-user envelope confirms the session; HTTP 401 clears the expired snapshot. Network errors, 403, non-JSON, malformed JSON, and unknown response shapes do not clear saved cookies and are reported as unverified. The authenticated screen exposes logout, which clears both the in-memory jar and encrypted store. Orchestration tests use a synthetic executor; transport tests independently exercise OkHttp over local TLS. No test contacts Librus.
 
+The initial Room cache stores a module identifier, a non-sensitive logical cache key, an encrypted payload, and its update timestamp. Payload encryption uses a dedicated Android Keystore AES-256-GCM key and separate authenticated associated data from session-cookie encryption. Plaintext personal data is never written to the Room table. The cache rejects empty or oversized payloads (2 MiB maximum), and an undecryptable record is deleted and treated as a cache miss. Cache operations must run off the main thread. The current commit adds the storage foundation only; repositories still need to save validated responses and fall back to cached values, and the UI must expose cache freshness/offline state before offline viewing is complete.
+
 Recommended technologies:
 
 - Kotlin and Jetpack Compose
@@ -129,7 +131,9 @@ Do not run frequent automated logins against the upstream service.
 - [x] Current class metadata and weekly timetable repositories connected to the authenticated screen.
 - [x] Current-week timetable display with previous/next week navigation and a current-week shortcut.
 - [x] Read-only homework assignment loading from the catalog-declared HomeWorkAssignments endpoint.
-- [ ] Local persistence and offline viewing for personal-data modules.
+- [x] Room database and encrypted module-cache storage foundation with dedicated Android Keystore key.
+- [ ] Connect validated profile, class, timetable, grades, and homework results to the encrypted cache.
+- [ ] Offline viewing and cache freshness indicators.
 - [ ] Tests, attendance, calendar, messages and controlled background refresh.
 
 

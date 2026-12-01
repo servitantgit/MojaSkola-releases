@@ -1,6 +1,11 @@
 package pl.mojaszkola.app
 
 import android.content.Context
+import androidx.room.Room
+import pl.mojaszkola.app.data.AndroidKeystoreCacheCipher
+import pl.mojaszkola.app.data.EncryptedModuleCache
+import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
+import pl.mojaszkola.app.data.RoomModuleCacheStorage
 import java.io.File
 import pl.mojaszkola.app.protocol.FileCatalogCache
 import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
@@ -35,6 +40,14 @@ class AppContainer(
     filesDirectory: File,
     applicationContext: Context
 ) {
+    val cacheDatabase: MojaSzkolaCacheDatabase by lazy {
+        Room.databaseBuilder(applicationContext, MojaSzkolaCacheDatabase::class.java, "mojaszkola-cache.db").build()
+    }
+
+    val moduleCache: EncryptedModuleCache by lazy {
+        EncryptedModuleCache(RoomModuleCacheStorage(cacheDatabase.moduleCacheDao()), AndroidKeystoreCacheCipher())
+    }
+
     val protocolCatalogRepository: ProtocolCatalogRepository by lazy {
         ProtocolCatalogRepository(
             transport = OkHttpCatalogTransport(),

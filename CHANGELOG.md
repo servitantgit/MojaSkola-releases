@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the Room-backed module cache foundation. Cache payloads are encrypted with a dedicated Android Keystore AES-GCM key before database writes; corrupt records are discarded. Network repositories and offline UI are not connected yet.
+
+
 - Added read-only homework assignment loading from the dedicated `/HomeWorkAssignments` collection, including subject/teacher resource resolution, synthetic tests, and authenticated-screen display. The general `/HomeWorks` agenda is deliberately not treated as homework.
 
 - Added optional Librus grade collections: point and descriptive grades are requested only when enabled by the `Units` flags; free-text and behaviour grades use their catalog-declared collections. Related categories, skills, behaviour labels, and comments are resolved when available. Standard grades remain the required core source; failures in optional sources do not discard a valid standard-grade result.
