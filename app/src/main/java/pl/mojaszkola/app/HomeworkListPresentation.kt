@@ -11,7 +11,8 @@ internal data class HomeworkSections(
 /** Keeps undated records visible, matching FSC's conservative date handling. */
 internal fun splitHomeworkItems(
     items: List<LibrusHomework>,
-    today: LocalDate = LocalDate.now()
+    today: LocalDate = LocalDate.now(),
+    nearestFirst: Boolean = false
 ): HomeworkSections {
     val past = mutableListOf<LibrusHomework>()
     val currentAndFuture = mutableListOf<LibrusHomework>()
@@ -19,11 +20,13 @@ internal fun splitHomeworkItems(
         val dueDate = runCatching { LocalDate.parse(item.date.take(10)) }.getOrNull()
         if (dueDate != null && dueDate.isBefore(today)) past += item else currentAndFuture += item
     }
-    val newestFirst: (LibrusHomework) -> Pair<Boolean, String> = { it.date.isBlank() to it.date }
-    val sortNewestFirst = compareBy<LibrusHomework> { newestFirst(it).first }
-        .thenByDescending { newestFirst(it).second }
+    val sortByDate = compareBy<LibrusHomework> { it.date.isBlank() }
+        .thenComparator { left, right ->
+            if (nearestFirst) left.date.compareTo(right.date)
+            else right.date.compareTo(left.date)
+        }
     return HomeworkSections(
-        currentAndFuture.sortedWith(sortNewestFirst),
-        past.sortedWith(sortNewestFirst)
+        currentAndFuture.sortedWith(sortByDate),
+        past.sortedWith(sortByDate)
     )
 }
