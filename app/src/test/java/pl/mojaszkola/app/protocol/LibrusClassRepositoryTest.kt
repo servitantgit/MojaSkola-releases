@@ -53,6 +53,45 @@ class LibrusClassRepositoryTest {
         )
     }
 
+
+    @Test fun persistsClassMetadataAndRestoresItOnlyForNetworkFailuresOrServerErrors() {
+        var stored: LibrusClassMetadata? = null
+        val cache = object : LibrusClassCache {
+            override fun read(): LibrusClassMetadata? = stored
+            override fun write(metadata: LibrusClassMetadata) { stored = metadata }
+        }
+        val fresh = LibrusClassRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(200, """{"Class":{"Id":7}}""",
+                "application/json", null, request.url)
+        }, cache).load() as LibrusClassResult.Success
+        assertEquals(fresh.metadata, stored)
+        val offline = LibrusClassRepository(factory, LibrusAuthenticationExecutor {
+            throw IOException("offline")
+        }, cache).load() as LibrusClassResult.Success
+        assertEquals(fresh.metadata, offline.metadata)
+        val server = LibrusClassRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(503, null, "application/json", null, request.url)
+        }, cache).load() as LibrusClassResult.Success
+        assertEquals(fresh.metadata, server.metadata)
+    }
+
+    @Test fun classCacheDoesNotMaskUnauthorizedOrMalformedResponses() {
+        val cache = object : LibrusClassCache {
+            override fun read() = LibrusClassMetadata(
+                kotlinx.serialization.json.buildJsonObject { put("Id", 7) }
+            )
+            override fun write(metadata: LibrusClassMetadata) = Unit
+        }
+        assertEquals(LibrusClassResult.Unauthorized, LibrusClassRepository(factory,
+            LibrusAuthenticationExecutor { request ->
+                LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+            }, cache).load())
+        assertEquals(LibrusClassResult.Unknown, LibrusClassRepository(factory,
+            LibrusAuthenticationExecutor { request ->
+                LibrusAuthenticationHttpResponse(200, """{"Class":[]}""", "application/json", null, request.url)
+            }, cache).load())
+    }
+
     @Test fun rejectsUnknownResponseShapesAndNonJson() {
         assertEquals(LibrusClassResult.Unknown, repository(body = """{"Classes":[]}""").load())
         assertEquals(LibrusClassResult.Unknown, repository(body = """{"Class":[]}""").load())

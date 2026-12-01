@@ -1,10 +1,17 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
+@Serializable
 data class LibrusClassMetadata(val fields: JsonObject)
+
+interface LibrusClassCache {
+    fun read(): LibrusClassMetadata?
+    fun write(metadata: LibrusClassMetadata)
+}
 
 sealed interface LibrusClassResult {
     data class Success(val metadata: LibrusClassMetadata) : LibrusClassResult
@@ -20,7 +27,8 @@ sealed interface LibrusClassResult {
  */
 class LibrusClassRepository(
     private val requestFactory: ProtocolRequestFactory,
-    private val executor: LibrusAuthenticationExecutor
+    private val executor: LibrusAuthenticationExecutor,
+    private val cache: LibrusClassCache? = null
 ) {
     fun load(): LibrusClassResult {
         val request = try {
@@ -31,7 +39,7 @@ class LibrusClassRepository(
         val response = try {
             executor.execute(request)
         } catch (_: IOException) {
-            return LibrusClassResult.Unavailable
+            return cachedOrUnavailable()
         } catch (_: CatalogValidationException) {
             return LibrusClassResult.Unknown
         }
@@ -39,13 +47,21 @@ class LibrusClassRepository(
         return when {
             response.statusCode == 401 -> LibrusClassResult.Unauthorized
             response.statusCode == 403 -> LibrusClassResult.Unknown
-            response.statusCode in 500..599 -> LibrusClassResult.Unavailable
+            response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusClassResult.Unknown
             !isJson(response.contentType) -> LibrusClassResult.Unknown
             else -> parseClass(response.body)?.let { fields ->
-                LibrusClassResult.Success(LibrusClassMetadata(fields))
+                val metadata = LibrusClassMetadata(fields)
+                runCatching { cache?.write(metadata) }
+                LibrusClassResult.Success(metadata)
             } ?: LibrusClassResult.Unknown
         }
+    }
+
+    private fun cachedOrUnavailable(): LibrusClassResult {
+        val metadata = runCatching { cache?.read() }.getOrNull()
+            ?: return LibrusClassResult.Unavailable
+        return LibrusClassResult.Success(metadata)
     }
 
     private fun isJson(value: String?): Boolean =

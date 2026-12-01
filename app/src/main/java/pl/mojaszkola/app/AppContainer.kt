@@ -15,6 +15,8 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
+import pl.mojaszkola.app.protocol.LibrusClassCache
+import pl.mojaszkola.app.protocol.LibrusClassMetadata
 import pl.mojaszkola.app.protocol.LibrusGradesRepository
 import pl.mojaszkola.app.protocol.LibrusGradesCache
 import pl.mojaszkola.app.protocol.LibrusGradesCacheSnapshot
@@ -30,6 +32,8 @@ import pl.mojaszkola.app.protocol.LibrusCookieJar
 import pl.mojaszkola.app.protocol.LibrusLoginClient
 import pl.mojaszkola.app.protocol.LibrusProfileRepository
 import pl.mojaszkola.app.protocol.LibrusProfileResult
+import pl.mojaszkola.app.protocol.LibrusProfileCache
+import pl.mojaszkola.app.protocol.LibrusProfile
 import pl.mojaszkola.app.protocol.LibrusSessionValidator
 import pl.mojaszkola.app.protocol.OkHttpCatalogTransport
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
@@ -81,6 +85,23 @@ class AppContainer(
     }
 
 
+    private val librusClassCache: LibrusClassCache by lazy {
+        object : LibrusClassCache {
+            override fun read(): LibrusClassMetadata? {
+                val payload = moduleCache.read("class", "current") ?: return null
+                return runCatching { Json.decodeFromString<LibrusClassMetadata>(payload) }
+                    .getOrElse {
+                        moduleCache.delete("class", "current")
+                        null
+                    }
+            }
+
+            override fun write(metadata: LibrusClassMetadata) {
+                moduleCache.save("class", "current", Json.encodeToString(metadata))
+            }
+        }
+    }
+
     /** Loads current class metadata with the same app-scoped authenticated cookie jar. */
     fun loadLibrusClass(): LibrusClassResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
@@ -93,7 +114,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusClassRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+            LibrusClassRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusClassCache).load()
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusClassResult.Unknown
         }
@@ -204,6 +225,23 @@ class AppContainer(
         }
     }
 
+    private val librusProfileCache: LibrusProfileCache by lazy {
+        object : LibrusProfileCache {
+            override fun read(): LibrusProfile? {
+                val payload = moduleCache.read("profile", "current") ?: return null
+                return runCatching { Json.decodeFromString<LibrusProfile>(payload) }
+                    .getOrElse {
+                        moduleCache.delete("profile", "current")
+                        null
+                    }
+            }
+
+            override fun write(profile: LibrusProfile) {
+                moduleCache.save("profile", "current", Json.encodeToString(profile))
+            }
+        }
+    }
+
     /** Loads the current profile with the same app-scoped authenticated cookie jar. */
     fun loadLibrusProfile(): LibrusProfileResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
@@ -216,7 +254,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusProfileRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+            LibrusProfileRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusProfileCache).load()
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusProfileResult.Unknown
         }

@@ -1,10 +1,12 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@Serializable
 data class LibrusProfile(
     val account: JsonObject,
     val user: JsonObject,
@@ -12,6 +14,11 @@ data class LibrusProfile(
     val refresh: JsonPrimitive,
     val displayName: String?
 )
+
+interface LibrusProfileCache {
+    fun read(): LibrusProfile?
+    fun write(profile: LibrusProfile)
+}
 
 sealed interface LibrusProfileResult {
     data class Success(val profile: LibrusProfile) : LibrusProfileResult
@@ -23,7 +30,8 @@ sealed interface LibrusProfileResult {
 /** Reads the current account profile without guessing undocumented inner fields. */
 class LibrusProfileRepository(
     private val requestFactory: ProtocolRequestFactory,
-    private val executor: LibrusAuthenticationExecutor
+    private val executor: LibrusAuthenticationExecutor,
+    private val cache: LibrusProfileCache? = null
 ) {
     fun load(): LibrusProfileResult {
         val request = try {
@@ -34,7 +42,7 @@ class LibrusProfileRepository(
         val response = try {
             executor.execute(request)
         } catch (_: IOException) {
-            return LibrusProfileResult.Unavailable
+            return cachedOrUnavailable()
         } catch (_: CatalogValidationException) {
             return LibrusProfileResult.Unknown
         }
@@ -42,12 +50,20 @@ class LibrusProfileRepository(
         return when {
             response.statusCode == 401 -> LibrusProfileResult.Unauthorized
             response.statusCode == 403 -> LibrusProfileResult.Unknown
-            response.statusCode in 500..599 -> LibrusProfileResult.Unavailable
+            response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusProfileResult.Unknown
             !isJson(response.contentType) -> LibrusProfileResult.Unknown
-            else -> parseProfile(response.body)?.let(LibrusProfileResult::Success)
-                ?: LibrusProfileResult.Unknown
+            else -> parseProfile(response.body)?.let { profile ->
+                runCatching { cache?.write(profile) }
+                LibrusProfileResult.Success(profile)
+            } ?: LibrusProfileResult.Unknown
         }
+    }
+
+    private fun cachedOrUnavailable(): LibrusProfileResult {
+        val profile = runCatching { cache?.read() }.getOrNull()
+            ?: return LibrusProfileResult.Unavailable
+        return LibrusProfileResult.Success(profile)
     }
 
     private fun isJson(value: String?): Boolean =

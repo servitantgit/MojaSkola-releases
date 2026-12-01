@@ -90,6 +90,49 @@ class LibrusProfileRepositoryTest {
         assertEquals(LibrusProfileResult.Unknown, repository(body = """{"Me":{"Account":{},"Class":null,"Refresh":{},"User":{}}}""").load())
     }
 
+
+    @Test fun persistsProfileAndRestoresItOnlyForNetworkFailuresOrServerErrors() {
+        var stored: LibrusProfile? = null
+        val cache = object : LibrusProfileCache {
+            override fun read(): LibrusProfile? = stored
+            override fun write(profile: LibrusProfile) { stored = profile }
+        }
+        val fresh = LibrusProfileRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(200,
+                """{"Me":{"Account":{"Id":1},"Class":null,"Refresh":false,"User":{"FirstName":"Jan","LastName":"Kowalski"}}}""",
+                "application/json", null, request.url)
+        }, cache).load() as LibrusProfileResult.Success
+        assertEquals(fresh.profile, stored)
+        val offline = LibrusProfileRepository(factory, LibrusAuthenticationExecutor {
+            throw IOException("offline")
+        }, cache).load() as LibrusProfileResult.Success
+        assertEquals(fresh.profile, offline.profile)
+        val server = LibrusProfileRepository(factory, LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(503, null, "application/json", null, request.url)
+        }, cache).load() as LibrusProfileResult.Success
+        assertEquals(fresh.profile, server.profile)
+    }
+
+    @Test fun profileCacheDoesNotMaskUnauthorizedOrMalformedResponses() {
+        val cached = LibrusProfile(
+            kotlinx.serialization.json.buildJsonObject { put("Id", 1) },
+            kotlinx.serialization.json.buildJsonObject { put("FirstName", "Cached") },
+            null, kotlinx.serialization.json.JsonPrimitive(false), "Cached"
+        )
+        val cache = object : LibrusProfileCache {
+            override fun read() = cached
+            override fun write(profile: LibrusProfile) = Unit
+        }
+        assertEquals(LibrusProfileResult.Unauthorized, LibrusProfileRepository(factory,
+            LibrusAuthenticationExecutor { request ->
+                LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+            }, cache).load())
+        assertEquals(LibrusProfileResult.Unknown, LibrusProfileRepository(factory,
+            LibrusAuthenticationExecutor { request ->
+                LibrusAuthenticationHttpResponse(200, """{"Me":[]}""", "application/json", null, request.url)
+            }, cache).load())
+    }
+
     @Test fun nonJsonIsUnknown() {
         assertEquals(LibrusProfileResult.Unknown, repository(contentType = "text/html").load())
     }
