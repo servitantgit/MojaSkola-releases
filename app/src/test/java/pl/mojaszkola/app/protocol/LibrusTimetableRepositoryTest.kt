@@ -166,6 +166,41 @@ class LibrusTimetableRepositoryTest {
         assertTrue(result.week.days.getValue("2026-11-30").isEmpty())
     }
 
+    @Test fun resolvesSubstitutionIdsUsingTimetableResourcesWhenSubstitutionResponseHasNoResources() {
+        val timetable = """{
+          "Timetable":{"2026-11-30":[[{
+            "LessonNo":1,"Subject":{"Id":10},"Teacher":{"Id":20},"Classroom":{"Id":30}
+          }]]},
+          "Resources":{
+            "Subjects":[{"Id":10,"Name":"Mathematics"},{"Id":11,"Name":"Physics"}],
+            "Users":[{"Id":20,"FirstName":"Jan","LastName":"Kowalski"},{"Id":21,"FirstName":"Anna","LastName":"Nowak"}],
+            "Classrooms":[{"Id":30,"Symbol":"A1"},{"Id":31,"Symbol":"B2"}]
+          }
+        }"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[{
+                  "Date":"2026-11-30","LessonNo":1,
+                  "OrgSubject":{"Id":10},"Subject":{"Id":11},
+                  "OrgTeacher":{"Id":20},"Teacher":{"Id":21},
+                  "OrgClassroom":{"Id":30},"Classroom":{"Id":31}
+                }]}""", "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Physics", lesson.subject)
+        assertEquals("Mathematics", lesson.originalSubject)
+        assertEquals("Anna Nowak", lesson.teacher)
+        assertEquals("Jan Kowalski", lesson.originalTeacher)
+        assertEquals("B2", lesson.room)
+        assertEquals("A1", lesson.originalRoom)
+        assertTrue(lesson.substitution)
+    }
+
     @Test fun enrichesLessonsFromTheSubstitutionEndpoint() {
         val timetable = """{"Timetable":{"2026-11-30":[[{
           "LessonNo":1,"Subject":{"Name":"Mathematics"},"Teacher":{"Name":"Jan Kowalski"}
