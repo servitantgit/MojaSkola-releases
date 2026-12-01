@@ -180,6 +180,7 @@ private fun MojaSzkolaApp(
     }
     var authenticated by remember { mutableStateOf(false) }
     var dashboardTab by remember { mutableIntStateOf(0) }
+    var selectedHomeworkKind by remember { mutableStateOf("homework") }
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
@@ -268,10 +269,19 @@ private fun MojaSzkolaApp(
             Scaffold(
                 bottomBar = {
                     if (!restoreChecking && authenticated) {
-                        DashboardNavigationBar(
-                            selectedTab = dashboardTab,
-                            onTabSelected = { dashboardTab = it }
-                        )
+                        Column {
+                            if (dashboardTab == 3) {
+                                HomeworkTypeSwitcher(
+                                    items = homework,
+                                    selectedKind = selectedHomeworkKind,
+                                    onSelected = { selectedHomeworkKind = it }
+                                )
+                            }
+                            DashboardNavigationBar(
+                                selectedTab = dashboardTab,
+                                onTabSelected = { dashboardTab = it }
+                            )
+                        }
                     }
                 }
             ) { contentPadding ->
@@ -415,6 +425,7 @@ private fun MojaSzkolaApp(
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
+                        selectedHomeworkKind = selectedHomeworkKind
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
