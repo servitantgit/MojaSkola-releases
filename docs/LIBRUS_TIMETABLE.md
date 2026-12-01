@@ -18,16 +18,21 @@ Resource IDs are resolved against `Resources.Subjects`, `Resources.Users`/`Teach
 
 The normalization follows the existing FSC implementation in `functions/lib/librus.js` (`parseTimetable`, `buildResourceMaps`, `flattenDayEntries`, and `entryToLesson`). It does not infer a class name or any undocumented timetable fields.
 
+## Substitution enrichment
+
+After a valid timetable response, the repository requests the catalog-declared `/Substitutions?weekStart=YYYY-MM-DD` endpoint. If it returns no usable records or is unavailable, the repository tries the declared `/Calendars/Substitutions` fallback. Supported collection forms include named arrays and date-keyed maps. Records are matched to lessons by ISO date and lesson number, then used to apply replacement subject/teacher values while preserving original values and any substitution note.
+
+A 401 from either substitution endpoint is treated as an expired session. Other substitution endpoint failures do not discard an otherwise valid timetable. The implementation is a bounded subset of FSC parsing: it does not guess undocumented fields or claim complete parity with FSC.
+
 ## Compose UI and week navigation
 
-After a validated login or restored session, the app loads the current Monday-to-Sunday week and groups lessons by date. Available lesson number, subject, time, teacher, room, cancellation, and substitution details are displayed.
+After a validated login or restored session, the app loads the current Monday-to-Sunday week and groups lessons by date. Available lesson number, subject, time, teacher, room, cancellation, replacement/original subject and teacher, and substitution notes are displayed.
 
 The week controls request the previous or next Monday-based week, or return to the current week. Controls are disabled while a request is running, and the previous week's lessons are cleared when switching so they cannot be mistaken for the newly selected week. Requests continue to use the authenticated Librus transport.
 
 ## Not implemented yet
 
 - Bell schedule enrichment.
-- Substitution enrichment from a separate endpoint.
 - Persistent timetable caching and offline refresh.
 
 These are separate steps and should be implemented only against confirmed API response data.

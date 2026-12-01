@@ -251,12 +251,18 @@ private fun MojaSzkolaApp(
                         lessons.forEach { lesson ->
                             val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
                             val details = listOf(time, lesson.teacher, lesson.room).filter { it.isNotBlank() }.joinToString(" · ")
+                            val original = listOfNotNull(
+                                lesson.originalSubject?.takeIf { it != lesson.subject }?.let { "предмет: $it" },
+                                lesson.originalTeacher?.takeIf { it != lesson.teacher }?.let { "вчитель: $it" }
+                            ).joinToString(" · ")
                             Text(buildString {
                                 if (lesson.number != null) append("${lesson.number}. ")
                                 append(lesson.subject)
                                 if (lesson.cancelled) append(" · скасовано")
                                 else if (lesson.substitution) append(" · заміна")
                                 if (details.isNotBlank()) append("\n$details")
+                                if (original.isNotBlank()) append("\nБуло: $original")
+                                lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { append("\nПримітка: $it") }
                             }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
                         }
                     }

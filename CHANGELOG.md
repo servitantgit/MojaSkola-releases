@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added optional timetable substitution enrichment from `/Substitutions` with the catalog-declared `/Calendars/Substitutions` fallback. Matching uses date and lesson number; original values and notes are retained and displayed. A substitution-source failure does not discard a valid timetable, while HTTP 401 expires the session.
+
 - Added previous-week, next-week, and current-week navigation to the authenticated timetable screen. Week requests clear stale lesson data and disable navigation while loading.
 
 - Connected the encrypted session store, versioned cookie codec, and in-memory Librus cookie jar through an app-scoped session persistence service. Only complete sessions can be saved; invalid or incomplete snapshots are discarded, and logout clears both memory and encrypted storage.
