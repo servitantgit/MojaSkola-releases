@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5] - 2026-12-01
+
+- Add the MojaSzkola launcher artwork as a legacy vector icon and Android adaptive icon with a monochrome layer.
+- Register the adaptive round icon in the Android manifest.
+- Bump Android `versionName` to `0.1.5` and `versionCode` to `6`.
+
+
 ## [0.1.4] - 2026-12-01
 
 - Combine homework and tests in one dashboard destination with an internal switcher; read test/exam entries from the Librus general agenda using FSC-aligned filtering.
