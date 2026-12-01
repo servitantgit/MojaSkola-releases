@@ -55,14 +55,15 @@ internal fun SchoolDashboardContent(
     onWeekChange: (String) -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
-    childName: String
+    childName: String,
+    selectedHomeworkKind: String
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, onTabSelected)
             1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
-            3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus)
+            3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 childName, restoredStatus, restoredLocally, profileLoading, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, autoRefreshHours, onAutoRefreshHoursChange, onRefreshAll
@@ -330,20 +331,43 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
 }
 
 @Composable
-private fun HomeworkContent(items: List<LibrusHomework>, loading: Boolean, status: String?) {
-    var selectedKind by remember { mutableStateOf("homework") }
+internal fun HomeworkTypeSwitcher(
+    items: List<LibrusHomework>,
+    selectedKind: String,
+    onSelected: (String) -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        FilterChip(
+            modifier = Modifier.weight(1f),
+            selected = selectedKind == "homework",
+            onClick = { onSelected("homework") },
+            label = { Text("Домашні (${items.count { it.kind == "homework" }})", maxLines = 1) }
+        )
+        FilterChip(
+            modifier = Modifier.weight(1f),
+            selected = selectedKind == "exam",
+            onClick = { onSelected("exam") },
+            label = { Text("Контрольні (${items.count { it.kind == "exam" }})", maxLines = 1) }
+        )
+    }
+}
+
+@Composable
+private fun HomeworkContent(
+    items: List<LibrusHomework>,
+    loading: Boolean,
+    status: String?,
+    selectedKind: String
+) {
     var showPast by remember(selectedKind) { mutableStateOf(false) }
     val selectedItems = items.filter { it.kind == selectedKind }
     val sections = splitHomeworkItems(selectedItems)
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading("Домашні та контрольні")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = selectedKind == "homework", onClick = { selectedKind = "homework" },
-                label = { Text("Домашні (${items.count { it.kind == "homework" }})") })
-            FilterChip(selected = selectedKind == "exam", onClick = { selectedKind = "exam" },
-                label = { Text("Контрольні (${items.count { it.kind == "exam" }})") })
-        }
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
