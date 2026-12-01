@@ -307,6 +307,79 @@ class LibrusTimetableRepositoryTest {
         assertEquals(LibrusTimetableResult.Unauthorized, repository(status = 401, cache = cache).load("2026-11-30"))
     }
 
+    @Test fun showsOriginalAndReplacementForSubjectTeacherAndRoom() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":1,"Subject":{"Name":"Mathematics"},"Teacher":{"Name":"Jan Kowalski"},
+          "Classroom":{"Name":"201"}
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[{"Date":"2026-11-30","LessonNo":1,
+                  "OrgSubject":{"Name":"Mathematics"},"Subject":{"Name":"Physics"},
+                  "OrgTeacher":{"Name":"Jan Kowalski"},"Teacher":{"Name":"Anna Nowak"},
+                  "OrgClassroom":{"Name":"201"},"Classroom":{"Name":"305"}}]}""",
+                    "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertTrue(lesson.substitution)
+        assertEquals("Mathematics", lesson.originalSubject)
+        assertEquals("Physics", lesson.subject)
+        assertEquals("Jan Kowalski", lesson.originalTeacher)
+        assertEquals("Anna Nowak", lesson.teacher)
+        assertEquals("201", lesson.originalRoom)
+        assertEquals("305", lesson.room)
+    }
+
+    @Test fun treatsRoomOnlyChangeAsSubstitutionAndKeepsBothRooms() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":2,"Subject":{"Name":"History"},"Teacher":{"Name":"Jan Kowalski"},
+          "Classroom":{"Name":"201"}
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[{"Date":"2026-11-30","Period":2,
+                  "OrgRoom":{"Name":"201"},"RoomTo":{"Name":"105"}}]}""",
+                    "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertTrue(lesson.substitution)
+        assertEquals("201", lesson.originalRoom)
+        assertEquals("105", lesson.room)
+        assertEquals("History", lesson.subject)
+        assertEquals("Jan Kowalski", lesson.teacher)
+    }
+
+    @Test fun removesEmptySubstitutionFlagWhenAllOriginalValuesMatch() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":3,"Subject":{"Name":"Art"},"Teacher":{"Name":"Anna Nowak"},
+          "Classroom":{"Name":"201"},"OrgSubject":{"Name":"Art"},
+          "OrgTeacher":{"Name":"Anna Nowak"},"OrgClassroom":{"Name":"201"},
+          "IsSubstitutionClass":true
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""",
+                    "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertFalse(lesson.substitution)
+    }
+
     private class FakeTimetableCache : LibrusTimetableCache {
         private val records = mutableMapOf<String, LibrusTimetableWeek>()
         override fun read(weekStart: String): LibrusTimetableWeek? = records[weekStart]
