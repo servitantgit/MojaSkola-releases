@@ -169,4 +169,4 @@ The grades repository resolves subject names from each response's embedded `Reso
 
 ### Grades added during the current school week
 
-The grades screen offers an optional “Додані цього тижня” filter. Its range starts on Monday and ends on the current date, capped at Friday. Thus on Tuesday it includes Monday and Tuesday only; on Saturday or Sunday it covers the completed Monday–Friday workweek. The filter uses the API's addition timestamp fields (`AddDate`, `AddedDate`, `Created`, or `CreatedAt`) kept separately from the grade's display date. Records without a valid addition date are not included in this filter.
+The grades screen offers an optional “Додані цього тижня” filter. Its range starts on Monday and ends on the current date, including Saturday and Sunday. Thus on Tuesday it includes Monday and Tuesday only; on Saturday it includes Monday through Saturday, and on Sunday it includes the full Monday–Sunday period. The filter uses the API's addition timestamp fields (`AddDate`, `AddedDate`, `Created`, or `CreatedAt`) kept separately from the grade's display date. Records without a valid addition date are not included in this filter.

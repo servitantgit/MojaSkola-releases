@@ -20,17 +20,31 @@ class GradeWeekFilterTest {
         assertEquals(listOf("monday", "tuesday"), result.map { it.id })
     }
 
-    @Test fun weekendUsesMondayThroughFridayOfTheCurrentWeek() {
+    @Test fun saturdayIncludesGradesAddedOnSaturday() {
         val grades = listOf(
             grade("monday", "2026-12-07"),
             grade("friday", "2026-12-11"),
             grade("saturday", "2026-12-12"),
+            grade("sunday", "2026-12-13"),
             grade("next-monday", "2026-12-14")
         )
 
         val result = filterGradesAddedInCurrentWorkWeek(grades, LocalDate.parse("2026-12-12"))
 
-        assertEquals(listOf("monday", "friday"), result.map { it.id })
+        assertEquals(listOf("monday", "friday", "saturday"), result.map { it.id })
+    }
+
+    @Test fun sundayIncludesGradesAddedOnBothWeekendDays() {
+        val grades = listOf(
+            grade("friday", "2026-12-11"),
+            grade("saturday", "2026-12-12"),
+            grade("sunday", "2026-12-13"),
+            grade("next-monday", "2026-12-14")
+        )
+
+        val result = filterGradesAddedInCurrentWorkWeek(grades, LocalDate.parse("2026-12-13"))
+
+        assertEquals(listOf("friday", "saturday", "sunday"), result.map { it.id })
     }
 
     @Test fun ignoresGradesWithoutAValidAddedDate() {

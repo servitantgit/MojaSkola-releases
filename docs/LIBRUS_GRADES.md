@@ -30,4 +30,4 @@ Unit tests use synthetic response fixtures. They verify source gating, category/
 
 ## Date semantics
 
-Each grade preserves its displayed date separately from its addition date. The “Додані цього тижня” screen filter uses only the addition date fields (`AddDate`, `AddedDate`, `Created`, `CreatedAt`) and the current Monday–Friday workweek, ending at today (or Friday on weekends).
+Each grade preserves its displayed date separately from its addition date. The “Додані цього тижня” screen filter uses only the addition date fields (`AddDate`, `AddedDate`, `Created`, `CreatedAt`) and the current calendar week from Monday through today, including Saturday and Sunday.

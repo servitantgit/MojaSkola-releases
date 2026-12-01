@@ -9,7 +9,7 @@ internal data class WorkWeekRange(val start: LocalDate, val end: LocalDate)
 
 internal fun currentWorkWeekRange(today: LocalDate): WorkWeekRange {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
-    return WorkWeekRange(monday, minOf(today, monday.plusDays(4)))
+    return WorkWeekRange(monday, today)
 }
 
 internal fun filterGradesAddedInCurrentWorkWeek(
