@@ -13,6 +13,8 @@ class ProtocolRequestFactory(
     private val endpoints: ProtocolEndpointCatalog,
     private val urlResolver: ProtocolUrlResolver
 ) {
+    fun endpoint(endpointId: String): ProtocolEndpoint? = endpoints[endpointId]
+
     fun create(
         endpointId: String,
         pathParameters: Map<String, String> = emptyMap(),
