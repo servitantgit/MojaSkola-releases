@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Replace the authenticated unstructured data feed with a four-section dashboard for overview, timetable, grades, and homework.
+- Group timetable lessons by day, grades by subject in aligned columns, and homework into readable dated cards while retaining source-provided details.
 - Add multi-account login and session restoration for up to three independent Librus accounts, with a Compose account selector and add-child flow.
 - Route profile, class, timetable, grades, and homework requests through the selected account's isolated cookie jar and encrypted cache namespace.
 - Remove one account independently, clearing only its encrypted session and user-specific cache; retain the other accounts.

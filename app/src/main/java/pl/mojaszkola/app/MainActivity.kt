@@ -313,128 +313,34 @@ private fun MojaSzkolaApp(
                             onClick = { addingAccount = true; authenticated = false; errorMessage = null }
                         ) { Text("Додати дитину") }
                     }
-                    Text(
-                        text = restoredStatus ?: if (restoredLocally)
-                            "Збережену сесію відновлено локально. Її чинність на сервері ще не підтверджена."
-                        else
-                            "Сесію Librus підтверджено захищеним запитом до шкільного gateway.",
-                        style = MaterialTheme.typography.bodyLarge
+                    SchoolDashboardContent(
+                        restoredStatus = restoredStatus,
+                        restoredLocally = restoredLocally,
+                        timetable = timetable,
+                        timetableLoading = timetableLoading,
+                        timetableStatus = timetableStatus,
+                        weekStart = weekStart,
+                        currentWeekStart = currentWeekStart,
+                        grades = grades,
+                        gradesLoading = gradesLoading,
+                        gradesStatus = gradesStatus,
+                        homework = homework,
+                        homeworkLoading = homeworkLoading,
+                        homeworkStatus = homeworkStatus,
+                        profileLoading = profileLoading,
+                        profileStatus = profileStatus,
+                        classStatus = classStatus,
+                        onWeekChange = { targetWeek ->
+                            weekStart = targetWeek
+                            timetableStatus = null
+                            scope.launch {
+                                loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it },
+                                    { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
+                                    diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                }
+                            }
+                        }
                     )
-                    Spacer(Modifier.height(12.dp))
-                    if (profileLoading) {
-                        Spacer(Modifier.height(12.dp))
-                        CircularProgressIndicator()
-                    }
-                    profileStatus?.let {
-                        Spacer(Modifier.height(12.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    classStatus?.let {
-                        Spacer(Modifier.height(8.dp))
-                        Text(it, style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Text("Розклад на тиждень від $weekStart", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Button(
-                            enabled = !timetableLoading,
-                            onClick = {
-                                val targetWeek = LocalDate.parse(weekStart).minusWeeks(1).toString()
-                                weekStart = targetWeek
-                                timetable = null
-                                timetableStatus = null
-                                scope.launch {
-                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                    }
-                                }
-                            }
-                        ) { Text("←") }
-                        Button(
-                            enabled = !timetableLoading && weekStart != currentWeekStart,
-                            onClick = {
-                                weekStart = currentWeekStart
-                                timetable = null
-                                timetableStatus = null
-                                scope.launch {
-                                    loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                    }
-                                }
-                            }
-                        ) { Text("Поточний") }
-                        Button(
-                            enabled = !timetableLoading,
-                            onClick = {
-                                val targetWeek = LocalDate.parse(weekStart).plusWeeks(1).toString()
-                                weekStart = targetWeek
-                                scope.launch {
-                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                    }
-                                }
-                            }
-                        ) { Text("→") }
-                    }
-                    if (timetableLoading) {
-                        CircularProgressIndicator()
-                    }
-                    timetableStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    timetable?.days?.toSortedMap()?.forEach { (date, lessons) ->
-                        Spacer(Modifier.height(12.dp))
-                        Text(date, style = MaterialTheme.typography.titleSmall)
-                        lessons.forEach { lesson ->
-                            val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
-                            val details = listOf(time, lesson.teacher, lesson.room).filter { it.isNotBlank() }.joinToString(" · ")
-                            val original = listOfNotNull(
-                                lesson.originalSubject?.takeIf { it != lesson.subject }?.let { "предмет: $it" },
-                                lesson.originalTeacher?.takeIf { it != lesson.teacher }?.let { "вчитель: $it" }
-                            ).joinToString(" · ")
-                            Text(buildString {
-                                if (lesson.number != null) append("${lesson.number}. ")
-                                append(lesson.subject)
-                                if (lesson.cancelled) append(" · скасовано")
-                                else if (lesson.substitution) append(" · заміна")
-                                if (details.isNotBlank()) append("\n$details")
-                                if (original.isNotBlank()) append("\nБуло: $original")
-                                lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { append("\nПримітка: $it") }
-                            }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Text("Оцінки", style = MaterialTheme.typography.titleMedium)
-                    if (gradesLoading) CircularProgressIndicator()
-                    gradesStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    grades.forEach { grade ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            Text(
-                                listOf(grade.value, grade.subject).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                            val metadata = listOf(grade.category, grade.date, grade.semester, grade.teacher)
-                                .filter { it.isNotBlank() }.joinToString(" · ")
-                            if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall)
-                            if (grade.comment.isNotBlank()) Text(grade.comment, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
-                    Text("Домашні завдання", style = MaterialTheme.typography.titleMedium)
-                    if (homeworkLoading) CircularProgressIndicator()
-                    homeworkStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-                    homework.forEach { item ->
-                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                            val heading = listOf(item.subject, item.date).filter { it.isNotBlank() }.joinToString(" · ")
-                            if (heading.isNotBlank()) Text(heading, style = MaterialTheme.typography.bodyLarge)
-                            Text(item.text, style = MaterialTheme.typography.bodyMedium)
-                            if (item.teacher.isNotBlank()) Text(item.teacher, style = MaterialTheme.typography.bodySmall)
-                        }
-                    }
-                    Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
                             onLogout()
