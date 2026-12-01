@@ -580,13 +580,17 @@ private suspend fun loadTeacherSubjectsForHomework(
     currentWeekStart: String,
     displayedWeek: LibrusTimetableWeek?
 ): Map<String, String> {
-    val currentWeek = if (displayedWeek?.weekStart == currentWeekStart) {
-        displayedWeek
-    } else {
-        (onLoadTimetable(currentWeekStart) as? LibrusTimetableResult.Success)?.week
+    suspend fun loadWeekOrNull(weekStart: String): LibrusTimetableWeek? = try {
+        (onLoadTimetable(weekStart) as? LibrusTimetableResult.Success)?.week
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        null
     }
+    val currentWeek = if (displayedWeek?.weekStart == currentWeekStart) displayedWeek
+        else loadWeekOrNull(currentWeekStart)
     val nextWeekStart = LocalDate.parse(currentWeekStart).plusWeeks(1).toString()
-    val nextWeek = (onLoadTimetable(nextWeekStart) as? LibrusTimetableResult.Success)?.week
+    val nextWeek = loadWeekOrNull(nextWeekStart)
     return LibrusHomeworkRepository.teacherSubjectMap(listOfNotNull(currentWeek, nextWeek))
 }
 
