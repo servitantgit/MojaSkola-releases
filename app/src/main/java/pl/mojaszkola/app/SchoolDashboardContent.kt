@@ -262,9 +262,8 @@ private fun TimetableContent(
                                     .filterNotNull().joinToString(" · ")
                                 if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                when {
-                                    lesson.cancelled -> Text("Скасовано", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
-                                    lesson.substitution -> Text("Заміна", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
+                                if (lesson.cancelled) {
+                                    Text("Скасовано", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                                 }
                                 if (lesson.substitution) {
                                     Text(
