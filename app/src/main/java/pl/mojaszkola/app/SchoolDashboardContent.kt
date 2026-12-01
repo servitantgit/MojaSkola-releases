@@ -54,8 +54,37 @@ internal fun SchoolDashboardContent(
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
     selectedTab: Int,
-    onTabSelected: (Int) -> Unit
+    onTabSelected: (Int) -> Unit,
+    childName: String
  ) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        when (selectedTab) {
+            0 -> OverviewContent(timetable, grades, homework, onTabSelected)
+            1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
+            2 -> GradesContent(grades, gradesLoading, gradesStatus)
+            3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus)
+            4 -> AccountSettingsContent(
+                childName, restoredStatus, restoredLocally, profileLoading, profileStatus, classStatus,
+                dashboardFreshness, refreshingAll, autoRefreshHours, onAutoRefreshHoursChange, onRefreshAll
+            )
+        }
+    }
+}
+
+@Composable
+private fun AccountSettingsContent(
+    childName: String,
+    restoredStatus: String?,
+    restoredLocally: Boolean,
+    profileLoading: Boolean,
+    profileStatus: String?,
+    classStatus: String?,
+    dashboardFreshness: Map<String, Long?>,
+    refreshingAll: Boolean,
+    autoRefreshHours: Int,
+    onAutoRefreshHoursChange: (Int) -> Unit,
+    onRefreshAll: () -> Unit
+) {
     var autoRefreshMenuExpanded by remember { mutableStateOf(false) }
     val autoRefreshLabel = when (autoRefreshHours) {
         6 -> "кожні 6 год"
@@ -63,54 +92,42 @@ internal fun SchoolDashboardContent(
         24 -> "раз на добу"
         else -> "вимкнено"
     }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text(restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
-                    else "Підключення до Librus активне.", style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (profileLoading) Text("Оновлення профілю…", style = MaterialTheme.typography.bodySmall)
-                profileStatus?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                classStatus?.takeIf { it.isNotBlank() }?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
-                    "Оцінки" to "grades", "Завдання" to "homework")
-                    .forEach { (label, key) ->
-                        val updatedAt = dashboardFreshness[key]
-                        val freshnessText = if (updatedAt == null) "ще не оновлювалися" else formatFreshness(updatedAt)
-                        Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                Button(onClick = onRefreshAll, enabled = !refreshingAll) {
-                    Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
-                }
-                TextButton(onClick = { autoRefreshMenuExpanded = true }) {
-                    Text("Автооновлення: $autoRefreshLabel")
-                }
-                DropdownMenu(
-                    expanded = autoRefreshMenuExpanded,
-                    onDismissRequest = { autoRefreshMenuExpanded = false }
-                ) {
-                    listOf(0 to "Вимкнено", 6 to "Кожні 6 годин", 12 to "Кожні 12 годин", 24 to "Раз на добу")
-                        .forEach { (hours, label) ->
-                            DropdownMenuItem(
-                                text = { Text(label) },
-                                onClick = {
-                                    autoRefreshMenuExpanded = false
-                                    onAutoRefreshHoursChange(hours)
-                                }
-                            )
-                        }
-                }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Text(childName.ifBlank { "Ім’я дитини не отримано" }, style = MaterialTheme.typography.titleMedium)
+            Text(restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
+                else "Підключення до Librus активне.", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (profileLoading) Text("Оновлення профілю…", style = MaterialTheme.typography.bodySmall)
+            profileStatus?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+            classStatus?.takeIf { it.isNotBlank() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        }
-        when (selectedTab) {
-            0 -> OverviewContent(timetable, grades, homework, onTabSelected)
-            1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
-            2 -> GradesContent(grades, gradesLoading, gradesStatus)
-            3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus)
+            HorizontalDivider()
+            Text("Останнє оновлення", fontWeight = FontWeight.SemiBold)
+            listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
+                "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
+                val updatedAt = dashboardFreshness[key]
+                val freshnessText = if (updatedAt == null) "ще не оновлювалися" else formatFreshness(updatedAt)
+                Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Button(onClick = onRefreshAll, enabled = !refreshingAll) {
+                Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
+            }
+            TextButton(onClick = { autoRefreshMenuExpanded = true }) {
+                Text("Автооновлення: $autoRefreshLabel")
+            }
+            DropdownMenu(expanded = autoRefreshMenuExpanded, onDismissRequest = { autoRefreshMenuExpanded = false }) {
+                listOf(0 to "Вимкнено", 6 to "Кожні 6 годин", 12 to "Кожні 12 годин", 24 to "Раз на добу")
+                    .forEach { (hours, label) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = {
+                            autoRefreshMenuExpanded = false
+                            onAutoRefreshHoursChange(hours)
+                        })
+                    }
+            }
         }
     }
 }
@@ -121,7 +138,8 @@ internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Un
         Triple("Огляд", "🏠", 0),
         Triple("Розклад", "🗓️", 1),
         Triple("Оцінки", "⭐", 2),
-        Triple("Завдання", "📚", 3)
+        Triple("Завдання", "📚", 3),
+        Triple("Налаштування", "⚙️", 4)
     )
     NavigationBar {
         tabs.forEach { (label, icon, index) ->
