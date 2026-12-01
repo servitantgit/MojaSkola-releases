@@ -158,7 +158,7 @@ class LibrusHomeworkRepository(
         }
         val root = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
             ?: return emptyMap()
-        val collection = extractCollection(root) ?: return emptyMap()
+        val collection = extractSubjectCollection(root) ?: return emptyMap()
         val result = mutableMapOf<String, String>()
         collection.forEach { value ->
             val item = value as? JsonObject ?: return@forEach
@@ -167,6 +167,21 @@ class LibrusHomeworkRepository(
             if (id.isNotBlank() && name.isNotBlank()) result[id] = name
         }
         return result
+    }
+
+    private fun extractSubjectCollection(root: JsonElement): List<JsonElement>? {
+        if (root is JsonArray) return root
+        val obj = root as? JsonObject ?: return null
+        for (source in listOfNotNull(obj, obj["Resources"] as? JsonObject)) {
+            for (key in listOf("Subjects", "subjects", "Items")) {
+                when (val value = source[key]) {
+                    is JsonArray -> return value
+                    is JsonObject -> return value.values.toList()
+                    else -> Unit
+                }
+            }
+        }
+        return null
     }
 
     private fun resolveSubject(value: JsonElement?, resources: Map<String, String>): String {
