@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +18,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,11 +49,20 @@ internal fun SchoolDashboardContent(
     profileLoading: Boolean, profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
+    autoRefreshHours: Int,
+    onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
-) {
+ ) {
+    var autoRefreshMenuExpanded by remember { mutableStateOf(false) }
+    val autoRefreshLabel = when (autoRefreshHours) {
+        6 -> "кожні 6 год"
+        12 -> "кожні 12 год"
+        24 -> "раз на добу"
+        else -> "вимкнено"
+    }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -63,7 +75,8 @@ internal fun SchoolDashboardContent(
                 classStatus?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                listOf("Розклад" to "timetable", "Оцінки" to "grades", "Завдання" to "homework")
+                listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
+                    "Оцінки" to "grades", "Завдання" to "homework")
                     .forEach { (label, key) ->
                         val updatedAt = dashboardFreshness[key]
                         val freshnessText = if (updatedAt == null) "ще не оновлювалися" else formatFreshness(updatedAt)
@@ -72,6 +85,24 @@ internal fun SchoolDashboardContent(
                     }
                 Button(onClick = onRefreshAll, enabled = !refreshingAll) {
                     Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
+                }
+                TextButton(onClick = { autoRefreshMenuExpanded = true }) {
+                    Text("Автооновлення: $autoRefreshLabel")
+                }
+                DropdownMenu(
+                    expanded = autoRefreshMenuExpanded,
+                    onDismissRequest = { autoRefreshMenuExpanded = false }
+                ) {
+                    listOf(0 to "Вимкнено", 6 to "Кожні 6 годин", 12 to "Кожні 12 годин", 24 to "Раз на добу")
+                        .forEach { (hours, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                onClick = {
+                                    autoRefreshMenuExpanded = false
+                                    onAutoRefreshHoursChange(hours)
+                                }
+                            )
+                        }
                 }
             }
         }
