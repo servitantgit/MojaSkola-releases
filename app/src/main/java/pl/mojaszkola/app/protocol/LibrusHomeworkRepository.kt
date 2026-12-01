@@ -62,12 +62,15 @@ class LibrusHomeworkRepository(
             response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
             !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
-            else -> parseAssignments(response.body, loadSubjectDirectory(), teacherSubjects)?.let { homework ->
-                val exams = loadExams()
+            else -> {
+                val subjectDirectory = loadSubjectDirectory()
+                parseAssignments(response.body, subjectDirectory, teacherSubjects)?.let { homework ->
+                val exams = loadExams(subjectDirectory)
                 val combined = (homework.first + exams).distinctBy { it.id }
                 runCatching { cache?.write(combined) }
                 LibrusHomeworkResult.Success(combined, homework.second)
-            } ?: LibrusHomeworkResult.Unknown
+                } ?: LibrusHomeworkResult.Unknown
+            }
         }
     }
 
@@ -76,7 +79,7 @@ class LibrusHomeworkRepository(
      * like tests/exams are included. Failure of this optional feed must not
      * discard successfully loaded homework assignments.
      */
-    private fun loadExams(): List<LibrusHomework> {
+    private fun loadExams(directorySubjects: Map<String, String>): List<LibrusHomework> {
         val agendaRequest = runCatching { requestFactory.create(AGENDA_ENDPOINT_ID) }.getOrNull()
             ?: return emptyList()
         val agendaResponse = runCatching { executor.execute(agendaRequest) }.getOrNull()
@@ -105,7 +108,9 @@ class LibrusHomeworkRepository(
         }
 
         val resources = (root as? JsonObject)?.get("Resources") as? JsonObject
-        val subjects = resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName)
+        val subjects = directorySubjects.toMutableMap().apply {
+            putAll(resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName))
+        }
         return collection.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val categoryRef = item["Category"] ?: item["category"]
