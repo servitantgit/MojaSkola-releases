@@ -94,7 +94,7 @@ class LibrusTimetableRepository(
                 when (val substitutions = loadSubstitutions(weekStart)) {
                     SubstitutionLoadResult.Unauthorized -> LibrusTimetableResult.Unauthorized
                     is SubstitutionLoadResult.Records -> {
-                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources ?: week.resources))
+                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources, week.resources))
                         runCatching { cache?.write(enriched) }
                         LibrusTimetableResult.Success(enriched)
                     }
@@ -165,18 +165,18 @@ class LibrusTimetableRepository(
         return records to resources
     }
 
-    private fun enrichDays(days: Map<String, List<LibrusTimetableLesson>>, records: List<JsonObject>, resources: JsonObject?): Map<String, List<LibrusTimetableLesson>> {
+    private fun enrichDays(days: Map<String, List<LibrusTimetableLesson>>, records: List<JsonObject>, substitutionResources: JsonObject?, timetableResources: JsonObject?): Map<String, List<LibrusTimetableLesson>> {
         if (records.isEmpty()) return days
-        val maps = ResourceMaps.from(resources)
+        val maps = ResourceMaps.from(timetableResources).merge(ResourceMaps.from(substitutionResources))
         val indexed = records.mapNotNull { record ->
             val date = substitutionDate(record) ?: return@mapNotNull null
             val number = substitutionNumber(record) ?: return@mapNotNull null
-            val originalTeacher = maps.personName(record["OrgTeacher"] ?: record["ReplacedTeacher"] ?: record["TeacherFrom"])
-            val teacher = maps.personName(record["Teacher"] ?: record["SubstituteTeacher"] ?: record["TeacherTo"])
-            val originalSubject = maps.subjectName(record["OrgSubject"] ?: record["SubjectFrom"])
-            val subject = maps.subjectName(record["Subject"] ?: record["SubjectTo"])
-            val originalRoom = maps.roomName(record["OrgClassroom"] ?: record["OrgRoom"] ?: record["ClassroomFrom"] ?: record["RoomFrom"])
-            val room = maps.roomName(record["Classroom"] ?: record["Room"] ?: record["ClassroomTo"] ?: record["RoomTo"])
+            val originalTeacher = listOf("OrgTeacher", "ReplacedTeacher", "TeacherFrom").firstNotNullOfOrNull { maps.personName(record[it]) }
+            val teacher = listOf("Teacher", "SubstituteTeacher", "TeacherTo").firstNotNullOfOrNull { maps.personName(record[it]) }
+            val originalSubject = listOf("OrgSubject", "SubjectFrom").firstNotNullOfOrNull { maps.subjectName(record[it]) }
+            val subject = listOf("Subject", "SubjectTo").firstNotNullOfOrNull { maps.subjectName(record[it]) }
+            val originalRoom = listOf("OrgClassroom", "OrgRoom", "ClassroomFrom", "RoomFrom").firstNotNullOfOrNull { maps.roomName(record[it]) }
+            val room = listOf("Classroom", "Room", "ClassroomTo", "RoomTo").firstNotNullOfOrNull { maps.roomName(record[it]) }
             val note = listOf("Note", "SubstitutionNote", "Reason", "Description").firstNotNullOfOrNull {
                 (record[it] as? JsonPrimitive)?.content?.takeIf { value -> value.isNotBlank() }
             }
@@ -407,6 +407,12 @@ class LibrusTimetableRepository(
         val users: Map<String, String>,
         val classrooms: Map<String, String>
     ) {
+        fun merge(other: ResourceMaps) = ResourceMaps(
+            subjects = subjects + other.subjects,
+            users = users + other.users,
+            classrooms = classrooms + other.classrooms
+        )
+
         fun subjectName(ref: JsonElement?): String? =
             resolve(ref, subjects, "Name", "name", "Short")
 
