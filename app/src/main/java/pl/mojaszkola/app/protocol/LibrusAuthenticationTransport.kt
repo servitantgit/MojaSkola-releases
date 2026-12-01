@@ -48,8 +48,11 @@ class LibrusAuthenticationTransport internal constructor(
 
     @Throws(IOException::class)
     override fun execute(request: Request): LibrusAuthenticationHttpResponse {
-        validateInitialRequest(request)
-        var currentRequest = request
+        val requestWithUserAgent = request.newBuilder()
+            .header("User-Agent", LIBRUS_USER_AGENT)
+            .build()
+        validateInitialRequest(requestWithUserAgent)
+        var currentRequest = requestWithUserAgent
         var followedRedirects = 0
 
         while (true) {
@@ -102,7 +105,8 @@ class LibrusAuthenticationTransport internal constructor(
             "content-type",
             "origin",
             "referer",
-            "x-requested-with"
+            "x-requested-with",
+            "user-agent"
         )
         if (request.headers.names().any { it.lowercase() !in allowedHeaders }) {
             throw CatalogValidationException("Authentication request contains unsupported headers")
@@ -113,7 +117,7 @@ class LibrusAuthenticationTransport internal constructor(
         Request.Builder()
             .url(target)
             .get()
-            .headers(Headers.Builder().build())
+            .header("User-Agent", LIBRUS_USER_AGENT)
             .build()
 
     private fun readBoundedBody(source: okio.BufferedSource?): String? {
@@ -136,5 +140,7 @@ class LibrusAuthenticationTransport internal constructor(
         private const val LOGIN_PATH = "/OAuth/Authorization"
         private const val CLIENT_ID_PARAMETER = "client_id"
         private const val CLIENT_ID = "46"
+        private const val LIBRUS_USER_AGENT =
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
     }
 }
