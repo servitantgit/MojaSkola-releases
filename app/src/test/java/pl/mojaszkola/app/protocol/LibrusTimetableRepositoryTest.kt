@@ -477,6 +477,33 @@ class LibrusTimetableRepositoryTest {
         assertTrue(lesson.substitution)
     }
 
+    @Test fun resolvesTypedResourcesStoredInOtherBucketsLikeFsc() {
+        val timetable = """{
+          "Timetable":{"2026-11-30":[[{
+            "LessonNo":1,"Subject":{"Id":10},"Teacher":{"Id":20},"Classroom":{"Id":30}
+          }]]},
+          "Resources":{"Directory":[
+            {"Id":10,"Name":"Język polski","Url":"/Subjects/10"},
+            {"Id":20,"FirstName":"Magdalena","LastName":"Nowak","Url":"/Users/20"},
+            {"Id":30,"Name":"101","Url":"/Classrooms/30"}
+          ]}
+        }"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""",
+                    "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Język polski", lesson.subject)
+        assertEquals("Magdalena Nowak", lesson.teacher)
+        assertEquals("101", lesson.room)
+    }
+
     private class FakeTimetableCache : LibrusTimetableCache {
         private val records = mutableMapOf<String, LibrusTimetableWeek>()
         override fun read(weekStart: String): LibrusTimetableWeek? = records[weekStart]
