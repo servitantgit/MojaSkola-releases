@@ -1,15 +1,26 @@
 # Librus grades
 
-The Android grades module currently implements the standard `GET /Grades` collection.
+The Android grades repository loads the standard `GET /Grades` collection and the additional grade collections declared by the FSC catalog.
 
-- Preserves grade values as strings, including symbolic values such as `+` and `5-`.
-- Resolves subject references from response `Resources.Subjects`.
-- Normalizes date, category, semester, teacher and comment fields.
-- Follows only `Pages.Next` links on the original HTTPS Librus origin and exact collection path.
-- Uses the catalog pagination maximum (bounded to 100 pages); detects repeated URLs.
-- HTTP 401 expires the authenticated session; 403 and unknown payloads do not clear it; 5xx/network errors are unavailable.
-- Standard grades are loaded after successful login or validated session restore and displayed in the authenticated screen. Grade responses are currently held in memory and are not persisted.
+## Sources
 
-## Remaining grade sources
+- **Standard**: `grades-standard` -> `/Grades`. Required core source; follows `Pages.Next` only on the same HTTPS origin and exact collection path, with the catalog page limit and loop detection.
+- **Point**: `grades-point` -> `/PointGrades`. Requested only when `Units` contains `PointGradesEnabled: true`.
+- **Descriptive**: `grades-descriptive` -> `/DescriptiveGrades`. Requested only when `Units` contains `DescriptiveGradesEnabled: true`. The displayed value uses `Map` or `RealGradeValue`, not the `Grade` scale range.
+- **Free text**: `grades-text` -> `/BaseTextGrades`. Records explicitly hidden from the grades view are excluded.
+- **Behaviour**: `grades-behaviour` -> `/BehaviourGrades/Points`. Kept under the separate subject label `Zachowanie`; symbolic labels are resolved from `BehaviourGrades/Types`.
 
-The FSC implementation also handles point grades, descriptive grades, free-text grades and behaviour grades, including school module flags, categories, comments and type labels. These sources are not yet implemented in the Android repository and must be added separately with synthetic fixtures. No claim of full FSC parity is made at this stage.
+Related catalog-declared endpoints are used to resolve point categories and comments, descriptive skills and comments, text categories, and behaviour types and comments. Grade values remain strings, preserving symbols and text rather than coercing them to numbers.
+
+## Failure handling
+
+- HTTP 401 from a requested source expires the authenticated session.
+- The standard collection is required. A failed or unknown standard response fails the grades load.
+- Point and descriptive sources are skipped when the corresponding `Units` flag is absent or false.
+- A failed optional source or lookup does not erase successfully parsed grades from other sources.
+- Unknown payload shapes are not treated as successful empty collections.
+- Grade responses are currently held in memory and are not persisted.
+
+## Verification limits
+
+Unit tests use synthetic response fixtures. They verify source gating, category/comment resolution, symbolic values, and behaviour labels. This does not yet prove that every optional collection is enabled or accessible for every real Librus account. Homework assignments and real-account end-to-end verification remain separate work.

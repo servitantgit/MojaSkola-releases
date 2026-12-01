@@ -16,10 +16,22 @@ class LibrusGradesRepositoryTest {
           "minimumEngineVersion":"1.0.0",
           "baseUrls":{"gateway":"https://synergia.librus.pl/gateway/api/2.0"},
           "security":{"httpsOnly":true},
-          "endpoints":[{
-            "id":"grades-standard","method":"GET","baseUrlId":"gateway","path":"/Grades",
-            "pagination":{"nextLink":"Pages.Next","maxPages":10,"sameOrigin":true,"samePath":true,"httpsOnly":true,"detectLoops":true}
-          }],
+          "endpoints":[
+            {"id":"grades-standard","method":"GET","baseUrlId":"gateway","path":"/Grades",
+             "pagination":{"nextLink":"Pages.Next","maxPages":10,"sameOrigin":true,"samePath":true,"httpsOnly":true,"detectLoops":true}},
+            {"id":"units","method":"GET","baseUrlId":"gateway","path":"/Units"},
+            {"id":"grades-point","method":"GET","baseUrlId":"gateway","path":"/PointGrades"},
+            {"id":"grades-point-categories","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Categories"},
+            {"id":"grades-point-comments","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Comments"},
+            {"id":"grades-descriptive","method":"GET","baseUrlId":"gateway","path":"/DescriptiveGrades"},
+            {"id":"grades-descriptive-skills","method":"GET","baseUrlId":"gateway","path":"/DescriptiveGrades/Skills"},
+            {"id":"grades-descriptive-comments","method":"GET","baseUrlId":"gateway","path":"/DescriptiveGrades/Comments"},
+            {"id":"grades-text","method":"GET","baseUrlId":"gateway","path":"/BaseTextGrades"},
+            {"id":"grades-text-categories","method":"GET","baseUrlId":"gateway","path":"/TextGrades/Categories"},
+            {"id":"grades-behaviour","method":"GET","baseUrlId":"gateway","path":"/BehaviourGrades/Points"},
+            {"id":"grades-behaviour-types","method":"GET","baseUrlId":"gateway","path":"/BehaviourGrades/Types"},
+            {"id":"grades-behaviour-comments","method":"GET","baseUrlId":"gateway","path":"/BehaviourGrades/Points/Comments"}
+          ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
         }
         """.trimIndent()
@@ -92,6 +104,66 @@ class LibrusGradesRepositoryTest {
         }.load())
         assertEquals(LibrusGradesResult.Unavailable,
             LibrusGradesRepository(factory, LibrusAuthenticationExecutor { throw IOException("offline") }).load())
+    }
+
+
+    @Test fun loadsOptionalGradeSourcesUsingUnitsFlagsAndLookupCollections() {
+        val requested = mutableListOf<String>()
+        val result = repository { request ->
+            val path = request.url.encodedPath
+            requested += path
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[{"Id":1,"Grade":"5","SubjectName":"Math"}]}"""
+                "/Units" -> """{"Units":[{"GradesSettings":{"PointGradesEnabled":true,"DescriptiveGradesEnabled":true}}]}"""
+                "/PointGrades" -> """{"Grades":[{"Id":21,"Grade":"8","GradeValue":8,"SubjectName":"Math","Category":{"Id":4},"Comments":[{"Id":9}]}]}"""
+                "/PointGrades/Categories" -> """{"Categories":[{"Id":4,"Name":"Test","ValueTo":10}]}"""
+                "/PointGrades/Comments" -> """{"Comments":[{"Id":9,"Text":"Good work"}]}"""
+                "/DescriptiveGrades" -> """{"Grades":[{"Id":22,"Map":"B","Grade":"2-5","SubjectName":"Math","Skill":{"Id":5},"Date":"03.12.2026"}]}"""
+                "/DescriptiveGrades/Skills" -> """{"Skills":[{"Id":5,"Name":"Reading"}]}"""
+                "/DescriptiveGrades/Comments" -> """{"Comments":[]}"""
+                "/BaseTextGrades" -> """{"Grades":[{"Id":23,"Grade":"bardzo dobrze","SubjectName":"Polish","Category":{"Id":7}}]}"""
+                "/TextGrades/Categories" -> """{"Categories":[{"Id":7,"Name":"Description"}]}"""
+                "/BehaviourGrades/Points" -> """{"Grades":[{"Id":24,"BehaviourGrade":{"Id":3},"Date":"04.12.2026","Comments":[{"Id":10}]}]}"""
+                "/BehaviourGrades/Types" -> """{"Types":[{"Id":3,"Shortcut":"+"}]}"""
+                "/BehaviourGrades/Points/Comments" -> """{"Comments":[{"Id":10,"Text":"Helpful"}]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        assertEquals(listOf("standard", "point", "descriptive", "text", "behaviour"),
+            result.grades.map { it.sourceType })
+        assertEquals("Test", result.grades[1].category)
+        assertTrue(result.grades[1].comment.contains("Good work"))
+        assertEquals("B", result.grades[2].value)
+        assertEquals("Reading", result.grades[2].category)
+        assertEquals("bardzo dobrze", result.grades[3].value)
+        assertEquals("Description", result.grades[3].category)
+        assertEquals("Zachowanie", result.grades[4].subject)
+        assertEquals("+", result.grades[4].value)
+        assertTrue(result.grades[4].comment.contains("Helpful"))
+        assertTrue(requested.contains("/Units"))
+        assertTrue(requested.contains("/PointGrades"))
+        assertTrue(requested.contains("/DescriptiveGrades"))
+    }
+
+    @Test fun doesNotRequestDisabledPointOrDescriptiveGradeSources() {
+        val requested = mutableListOf<String>()
+        val result = repository { request ->
+            val path = request.url.encodedPath
+            requested += path
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[]}"""
+                "/Units" -> """{"Units":[{"GradesSettings":{"PointGradesEnabled":false,"DescriptiveGradesEnabled":false}}]}"""
+                "/BaseTextGrades" -> """{"Grades":[]}"""
+                "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Disabled or unexpected endpoint requested: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load()
+        assertTrue(result is LibrusGradesResult.Success)
+        assertTrue(!requested.contains("/PointGrades"))
+        assertTrue(!requested.contains("/DescriptiveGrades"))
     }
 
     @Test fun rejectsUnknownPayloadAndNonJsonContent() {

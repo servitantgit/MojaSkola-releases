@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Added optional Librus grade collections: point and descriptive grades are requested only when enabled by the `Units` flags; free-text and behaviour grades use their catalog-declared collections. Related categories, skills, behaviour labels, and comments are resolved when available. Standard grades remain the required core source; failures in optional sources do not discard a valid standard-grade result.
 - Connected the standard `/Grades` repository to the authenticated app flow. Standard grades load after profile, class and timetable data, display value, subject, category, date, semester, teacher and comment, and report unauthorized sessions without silently retaining stale grades.
 
 - Added optional timetable substitution enrichment from `/Substitutions` with the catalog-declared `/Calendars/Substitutions` fallback. Matching uses date and lesson number; original values and notes are retained and displayed. A substitution-source failure does not discard a valid timetable, while HTTP 401 expires the session.

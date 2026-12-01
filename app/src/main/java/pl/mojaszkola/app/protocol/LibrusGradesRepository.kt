@@ -66,13 +66,236 @@ class LibrusGradesRepository(
             pages++
             val next = nextPageUrl(root)
             if (next == null) {
-                return LibrusGradesResult.Success(rawGrades.mapNotNull { parseGrade(it, subjectNames) }, pages)
+                val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames) }
+                return loadAdditionalSources(standard, pages)
             }
             val nextUrl = url.resolve(next) ?: return LibrusGradesResult.Unknown
             if (!isTrustedCollectionUrl(origin, nextUrl)) return LibrusGradesResult.Unknown
             current = Request.Builder().url(nextUrl).header("Accept", "application/json").get().build()
         }
         return LibrusGradesResult.Unknown
+    }
+
+
+    /**
+     * Loads the optional grade collections implemented by FSC. Point and
+     * descriptive grades are gated by the school's Units flags; text and
+     * behaviour grades are independent collections. Optional source failures
+     * never turn a valid standard-grade response into an empty result.
+     */
+    private fun loadAdditionalSources(
+        standard: List<LibrusGrade>,
+        pageCount: Int
+    ): LibrusGradesResult {
+        val grades = standard.toMutableList()
+        val units = executeEndpoint("units")
+        if (units?.statusCode == 401) return LibrusGradesResult.Unauthorized
+        val flags = units?.body?.let { body ->
+            runCatching { Json.parseToJsonElement(body) }.getOrNull()?.let(::gradeUnitFlags)
+        } ?: GradeUnitFlags(null, null)
+
+        if (flags.point == true) {
+            val result = loadSource("grades-point", "point")
+            if (result.unauthorized) return LibrusGradesResult.Unauthorized
+            result.grades.forEach(grades::add)
+        }
+        if (flags.descriptive == true) {
+            val result = loadSource("grades-descriptive", "descriptive")
+            if (result.unauthorized) return LibrusGradesResult.Unauthorized
+            result.grades.forEach(grades::add)
+        }
+        val text = loadSource("grades-text", "text")
+        if (text.unauthorized) return LibrusGradesResult.Unauthorized
+        text.grades.forEach(grades::add)
+
+        val behaviour = loadSource("grades-behaviour", "behaviour")
+        if (behaviour.unauthorized) return LibrusGradesResult.Unauthorized
+        behaviour.grades.forEach(grades::add)
+
+        return LibrusGradesResult.Success(grades.distinctBy { it.id }, pageCount)
+    }
+
+    private data class GradeUnitFlags(val point: Boolean?, val descriptive: Boolean?)
+    private data class AdditionalSourceResult(
+        val grades: List<LibrusGrade> = emptyList(),
+        val unauthorized: Boolean = false
+    )
+
+    private fun gradeUnitFlags(root: JsonElement): GradeUnitFlags {
+        val point = mutableListOf<Boolean>()
+        val descriptive = mutableListOf<Boolean>()
+        fun walk(value: JsonElement) {
+            when (value) {
+                is JsonObject -> value.forEach { (key, child) ->
+                    if (key == "PointGradesEnabled" && child is JsonPrimitive &&
+                        (child.content == "true" || child.content == "false")) {
+                        point += child.content == "true"
+                    }
+                    if (key == "DescriptiveGradesEnabled" && child is JsonPrimitive &&
+                        (child.content == "true" || child.content == "false")) {
+                        descriptive += child.content == "true"
+                    }
+                    walk(child)
+                }
+                is JsonArray -> value.forEach(::walk)
+                else -> Unit
+            }
+        }
+        walk(root)
+        return GradeUnitFlags(point.takeIf { it.isNotEmpty() }?.any { it },
+            descriptive.takeIf { it.isNotEmpty() }?.any { it })
+    }
+
+    private fun loadSource(endpointId: String, sourceType: String): AdditionalSourceResult {
+        val response = executeEndpoint(endpointId) ?: return AdditionalSourceResult()
+        if (response.statusCode == 401) return AdditionalSourceResult(unauthorized = true)
+        if (response.statusCode !in 200..299 ||
+            response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) {
+            return AdditionalSourceResult()
+        }
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+            ?: return AdditionalSourceResult()
+        val collection = extractNamedCollection(root, listOf("Grades", "grades", "Items"))
+            ?: return AdditionalSourceResult()
+        val subjects = mutableMapOf<String, String>()
+        collectSubjects((root as? JsonObject)?.get("Resources") as? JsonObject, subjects)
+
+        val categoryNames = when (sourceType) {
+            "point" -> loadLookup("grades-point-categories", "Categories", "Name")
+            "descriptive" -> loadLookup("grades-descriptive-skills", "Skills", "Name")
+            "text" -> loadLookup("grades-text-categories", "Categories", "Name")
+            "behaviour" -> loadLookup("grades-behaviour-types", "Types", "Shortcut", "ShortName", "Symbol", "Name")
+            else -> emptyMap()
+        }
+        val commentNames = when (sourceType) {
+            "point" -> loadLookup("grades-point-comments", "Comments", "Text")
+            "descriptive" -> loadLookup("grades-descriptive-comments", "Comments", "Text")
+            "behaviour" -> loadLookup("grades-behaviour-comments", "Comments", "Text")
+            else -> emptyMap()
+        }
+        val parsed = collection.mapNotNull { raw ->
+            val item = raw as? JsonObject ?: return@mapNotNull null
+            parseAdditionalGrade(item, sourceType, subjects, categoryNames, commentNames)
+        }
+        return AdditionalSourceResult(parsed)
+    }
+
+    private fun executeEndpoint(endpointId: String): LibrusAuthenticationHttpResponse? {
+        val request = runCatching { requestFactory.create(endpointId) }.getOrNull() ?: return null
+        return runCatching { executor.execute(request) }.getOrNull()
+    }
+
+    private fun extractNamedCollection(root: JsonElement, names: List<String>): List<JsonElement>? {
+        if (root is JsonArray) return root
+        val obj = root as? JsonObject ?: return null
+        val value = names.firstNotNullOfOrNull { obj[it] } ?: return null
+        return when (value) {
+            is JsonArray -> value
+            is JsonObject -> JsonArray(value.values.toList())
+            else -> null
+        }
+    }
+
+    private fun loadLookup(
+        endpointId: String,
+        collectionName: String,
+        vararg labelFields: String
+    ): Map<String, String> {
+        val response = executeEndpoint(endpointId) ?: return emptyMap()
+        if (response.statusCode !in 200..299 ||
+            response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) {
+            return emptyMap()
+        }
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+            ?: return emptyMap()
+        val values = extractNamedCollection(root, listOf(collectionName)) ?: return emptyMap()
+        return values.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val id = item.string("Id") ?: return@mapNotNull null
+            val label = labelFields.firstNotNullOfOrNull { item.string(it)?.takeIf(String::isNotBlank) }
+                ?: return@mapNotNull null
+            id to label
+        }.toMap()
+    }
+
+    private fun parseAdditionalGrade(
+        item: JsonObject,
+        sourceType: String,
+        subjects: Map<String, String>,
+        categories: Map<String, String>,
+        comments: Map<String, String>
+    ): LibrusGrade? {
+        val categoryRef = item["Category"] as? JsonObject
+        val categoryId = categoryRef?.string("Id")
+            ?: (item["Skill"] as? JsonObject)?.string("Id")
+            ?: (item["BehaviourGrade"] as? JsonObject)?.string("Id")
+        val category = categoryId?.let(categories::get)
+            ?: categoryRef?.string("Name") ?: categoryRef?.string("name")
+            ?: item.string("CategoryName").orEmpty()
+
+        val subjectRef = item["Subject"] ?: item["subject"]
+        val subjectObject = subjectRef as? JsonObject
+        val subjectId = subjectObject?.string("Id")
+        var subject = when (subjectRef) {
+            is JsonPrimitive -> subjectRef.content
+            is JsonObject -> subjectObject?.string("Name") ?: subjectObject?.string("name")
+                ?: subjectObject?.string("Short") ?: subjectId?.let(subjects::get).orEmpty()
+            else -> item.string("SubjectName") ?: item.string("subjectName").orEmpty()
+        }.trim()
+
+        val rawValue: String = when (sourceType) {
+            "descriptive" -> item.string("Map") ?: item.string("RealGradeValue").orEmpty()
+            "text" -> item.string("Grade")?.replace(Regex("\\s+"), " ")?.trim().orEmpty()
+            "behaviour" -> {
+                subject = "Zachowanie"
+                val behaviour = item["BehaviourGrade"] as? JsonObject
+                val behaviourId = behaviour?.string("Id")
+                listOf("ShortName", "Shortcut", "Symbol", "Grade").firstNotNullOfOrNull { item.string(it)?.takeIf(String::isNotBlank) }
+                    ?: listOf("ShortName", "Shortcut", "Symbol", "Name", "Value").firstNotNullOfOrNull { behaviour?.string(it)?.takeIf(String::isNotBlank) }
+                    ?: behaviourId?.let(categories::get).orEmpty()
+            }
+            else -> {
+                val grade = item["Grade"] ?: item["GradeValue"] ?: item["Value"] ?: item["Text"]
+                when (grade) {
+                    is JsonObject -> grade.string("Value") ?: grade.string("Name") ?: grade.string("Symbol") ?: grade.string("Text").orEmpty()
+                    is JsonPrimitive -> grade.content
+                    else -> ""
+                }
+            }
+        }.trim()
+        if (rawValue.isBlank()) return null
+
+        val commentIds = (item["Comments"] as? JsonArray)?.mapNotNull { entry ->
+            if (entry is JsonObject) entry.string("Id") else (entry as? JsonPrimitive)?.content
+        }.orEmpty()
+        val directComment = item.string("Comment") ?: item.string("Description").orEmpty()
+        val resolvedComments = commentIds.mapNotNull(comments::get).filter(String::isNotBlank).joinToString("; ")
+        val extra = if (sourceType == "point") {
+            val points = item.string("GradeValue")
+            val max = categoryId?.let { categories[it] }
+            if (!points.isNullOrBlank() && max != null) "Punkty: $points/$max" else ""
+        } else ""
+        val comment = listOf(directComment, resolvedComments, extra).filter(String::isNotBlank).joinToString(" · ")
+        val date = normalizeDate(item.string("Date") ?: item.string("AddDate") ?: item.string("AddedDate").orEmpty())
+        val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
+        val teacher = when (teacherValue) {
+            is JsonObject -> teacherValue.personName()
+            is JsonPrimitive -> teacherValue.content
+            else -> ""
+        }
+        val id = item.string("Id")?.let { "librus-$sourceType-$it" }
+            ?: "librus-$sourceType-" + java.net.URLEncoder.encode(
+                listOf(subject, date, rawValue, category).joinToString("|"), Charsets.UTF_8.name()
+            )
+        return LibrusGrade(id, rawValue, subject, category, date,
+            item.string("Semester") ?: item.string("Term").orEmpty(), teacher, comment, sourceType)
+    }
+
+    private fun normalizeDate(raw: String): String {
+        if (raw.isBlank()) return ""
+        val match = Regex("^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})").find(raw.trim())
+            ?: return raw.trim().take(10)
+        return "${match.groupValues[3]}-${match.groupValues[2].toInt().toString().padStart(2, '0')}-${match.groupValues[1].toInt().toString().padStart(2, '0')}"
     }
 
     private fun isTrustedCollectionUrl(origin: HttpUrl, candidate: HttpUrl): Boolean {
