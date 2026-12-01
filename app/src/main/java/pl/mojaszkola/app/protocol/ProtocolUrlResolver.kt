@@ -123,7 +123,7 @@ class ProtocolUrlResolver(
     }
 
     companion object {
-        private val PLACEHOLDER = Regex("^\\{([A-Za-z][A-Za-z0-9]*)}$")
+        private val PLACEHOLDER = Regex("^\\{([A-Za-z][A-Za-z0-9]*)\\}$")
         private val QUERY_KEY = Regex("^[A-Za-z][A-Za-z0-9_-]{0,63}$")
     }
 }
