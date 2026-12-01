@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.6] - 2026-12-01
+
+- Keep the homework/tests selector fixed above the bottom navigation while scrolling the combined list.
+- Preserve the selected list when navigating within the dashboard.
+
+
 ## [0.1.5] - 2026-12-01
 
 - Reuse the existing MojaSzkola WebP artwork as the legacy launcher image and adaptive-icon foreground, with a monochrome vector layer.
