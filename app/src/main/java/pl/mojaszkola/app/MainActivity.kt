@@ -425,7 +425,7 @@ private fun MojaSzkolaApp(
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
                         childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
-                        selectedHomeworkKind = selectedHomeworkKind
+                        selectedHomeworkKind = selectedHomeworkKind,
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
