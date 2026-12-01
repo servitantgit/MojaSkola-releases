@@ -91,8 +91,11 @@ class LibrusHomeworkRepository(
             val teacherObject = teacherRef as? JsonObject
             val teacherId = teacherObject?.string("Id")
             val teacher = resolvePerson(teacherRef, users)
-            val subjectRef = item["Subject"] ?: (item["Lesson"] as? JsonObject)?.get("Subject")
+            val subjectRef = item["Subject"] ?: item["subject"]
+            val lessonSubjectRef = (item["Lesson"] as? JsonObject)?.get("Subject")
+                ?: (item["lesson"] as? JsonObject)?.get("Subject")
             val subject = resolveSubject(subjectRef, subjects)
+                .ifBlank { resolveSubject(lessonSubjectRef, subjects) }
                 .ifBlank { item.string("SubjectName", "subjectName") }
             val date = item.string("DueDate", "dueDate", "Date", "date").take(10)
             val id = item.string("Id").takeIf(String::isNotBlank)?.let { "librus-hw-$it" }
@@ -185,9 +188,18 @@ class LibrusHomeworkRepository(
     }
 
     private fun resolveSubject(value: JsonElement?, resources: Map<String, String>): String {
-        if (value is JsonPrimitive) return value.content.trim()
-        val obj = value as? JsonObject ?: return ""
-        return subjectName(obj).ifBlank { obj.string("Id").let(resources::get).orEmpty() }
+        return when (value) {
+            is JsonPrimitive -> {
+                val reference = value.content.trim()
+                resources[reference] ?: reference.takeIf { it.toLongOrNull() == null }.orEmpty()
+            }
+            is JsonObject -> {
+                subjectName(value).ifBlank {
+                    (value.string("Id", "id")).let(resources::get).orEmpty()
+                }
+            }
+            else -> ""
+        }
     }
 
     private fun resolvePerson(value: JsonElement?, resources: Map<String, String>): String {
@@ -197,7 +209,7 @@ class LibrusHomeworkRepository(
     }
 
     private fun subjectName(item: JsonObject): String =
-        item.string("Name", "name", "Short")
+        item.string("Name", "name", "Short", "ShortName")
 
     private fun personName(item: JsonObject): String {
         val first = item.string("FirstName")

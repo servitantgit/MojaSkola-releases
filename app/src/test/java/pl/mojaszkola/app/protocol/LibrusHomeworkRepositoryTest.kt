@@ -84,6 +84,22 @@ class LibrusHomeworkRepositoryTest {
         assertEquals("Mathematics", result.items.single().subject)
     }
 
+
+    @Test fun resolvesPrimitiveAndLessonSubjectReferencesThroughDirectory() {
+        val result = repository(
+            body = """{"HomeWorkAssignments":[
+                {"Id":41,"Text":"Read","Subject":12},
+                {"Id":42,"Text":"Write","Lesson":{"Subject":{"id":13}}}
+            ]}""",
+            subjectsBody = """{"Resources":{"Subjects":[
+                {"Id":12,"Name":"Mathematics"},
+                {"Id":13,"Name":"History"}
+            ]}}"""
+        ).load() as LibrusHomeworkResult.Success
+
+        assertEquals(listOf("Mathematics", "History"), result.items.map { it.subject })
+    }
+
     @Test fun acceptsAlternateCollectionAndDoesNotTreatAgendaAsHomework() {
         val result = repository(body = """{"Resources":{"homeWorkAssignments":{"a":{"Id":1,"Text":"Task"}}}}""")
             .load() as LibrusHomeworkResult.Success

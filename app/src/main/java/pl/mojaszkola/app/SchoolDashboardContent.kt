@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
@@ -43,7 +45,12 @@ internal fun SchoolDashboardContent(
     onWeekChange: (String) -> Unit
 ) {
     var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Огляд", "Розклад", "Оцінки", "Завдання")
+    val tabs = listOf(
+        Triple("Огляд", "🏠", 0),
+        Triple("Розклад", "🗓️", 1),
+        Triple("Оцінки", "⭐", 2),
+        Triple("Завдання", "📚", 3)
+    )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -59,8 +66,13 @@ internal fun SchoolDashboardContent(
             }
         }
         TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEachIndexed { index, label ->
-                Tab(selected = selectedTab == index, onClick = { selectedTab = index }, text = { Text(label) })
+            tabs.forEach { (label, icon, index) ->
+                Tab(
+                    selected = selectedTab == index,
+                    onClick = { selectedTab = index },
+                    modifier = Modifier.semantics { contentDescription = label },
+                    icon = { Text(icon, style = MaterialTheme.typography.titleMedium) }
+                )
             }
         }
         when (selectedTab) {

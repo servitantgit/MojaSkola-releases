@@ -2,7 +2,8 @@
 
 ## Unreleased
 - Add an optional grades filter for records added in the current Monday–Sunday calendar week, ending on today.
-- Resolve Librus subject IDs through the `/Subjects` directory in both grades and homework, preventing unrelated records from collapsing into the “Інший предмет” section.
+- Resolve Librus subject IDs in homework assignments from embedded resources and the `/Subjects` directory, including primitive IDs and references nested under `Lesson`; this supplies consistent subject names to both the overview and homework screen.
+- Replace long dashboard tab labels with compact thematic icons while retaining accessibility descriptions.
 - Replace the authenticated unstructured data feed with a four-section dashboard for overview, timetable, grades, and homework.
 - Group timetable lessons by day, grades by subject in aligned columns, and homework into readable dated cards while retaining source-provided details.
 - Add multi-account login and session restoration for up to three independent Librus accounts, with a Compose account selector and add-child flow.
