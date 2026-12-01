@@ -59,30 +59,52 @@ class MainActivity : ComponentActivity() {
             MojaSzkolaApp(
                 onRestoreSession = {
                     withContext(Dispatchers.IO) {
-                        container.librusAuthenticationCoordinator.restoreAndValidateSession()
+                        container.restoreActiveLibrusAccount().second.let { result ->
+                            if (container.librusAccountRegistry.snapshot().activeAccountId == null) {
+                                container.librusAuthenticationCoordinator.restoreAndValidateSession()
+                            } else result
+                        }
                     }
                 },
                 onLogout = {
-                    withContext(Dispatchers.IO) { container.logoutLibrus() }
+                    withContext(Dispatchers.IO) {
+                        val activeId = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (activeId == null) container.logoutLibrus() else container.removeLibrusAccount(activeId)
+                    }
                 },
                 onLoadProfile = {
-                    withContext(Dispatchers.IO) { container.loadLibrusProfile() }
+                    withContext(Dispatchers.IO) {
+                        val id = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (id == null) container.loadLibrusProfile() else container.loadLibrusProfile(id)
+                    }
                 },
                 onLoadGrades = {
-                    withContext(Dispatchers.IO) { container.loadLibrusGrades() }
+                    withContext(Dispatchers.IO) {
+                        val id = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (id == null) container.loadLibrusGrades() else container.loadLibrusGrades(id)
+                    }
                 },
                 onLoadHomework = {
-                    withContext(Dispatchers.IO) { container.loadLibrusHomework() }
+                    withContext(Dispatchers.IO) {
+                        val id = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (id == null) container.loadLibrusHomework() else container.loadLibrusHomework(id)
+                    }
                 },
                 onLoadClass = {
-                    withContext(Dispatchers.IO) { container.loadLibrusClass() }
+                    withContext(Dispatchers.IO) {
+                        val id = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (id == null) container.loadLibrusClass() else container.loadLibrusClass(id)
+                    }
                 },
                 onLoadTimetable = { weekStart ->
-                    withContext(Dispatchers.IO) { container.loadLibrusTimetable(weekStart) }
+                    withContext(Dispatchers.IO) {
+                        val id = container.librusAccountRegistry.snapshot().activeAccountId
+                        if (id == null) container.loadLibrusTimetable(weekStart) else container.loadLibrusTimetable(id, weekStart)
+                    }
                 },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
-                        container.librusAuthenticationCoordinator.login(login, password)
+                        container.loginLibrusAccount(login, password)
                     }
                 }
             )
