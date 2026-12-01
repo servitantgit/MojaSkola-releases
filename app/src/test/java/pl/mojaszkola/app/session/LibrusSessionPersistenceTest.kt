@@ -37,6 +37,24 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun persistsRotatedSessionCookiesAfterAuthenticatedResponses() {
+        val store = memoryStore()
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+        persistence.persistEstablishedSession(gateway)
+
+        jar.saveFromResponse(gateway, listOf(
+            Cookie.Builder().name("DZIENNIKSID").value("rotated-session")
+                .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
+        ))
+        assertTrue(persistence.persistIfEstablishedSession(gateway))
+
+        jar.clear()
+        assertTrue(persistence.restoreSession(gateway))
+        assertEquals("rotated-session", jar.loadForRequest(gateway).first { it.name == "DZIENNIKSID" }.value)
+    }
+
+    @Test
     fun refusesToPersistIncompleteSession() {
         val jar = LibrusCookieJar().apply {
             restoreCookies(listOf(sessionCookie("DZIENNIKSID")))
