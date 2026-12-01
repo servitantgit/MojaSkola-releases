@@ -307,6 +307,27 @@ class LibrusTimetableRepositoryTest {
         assertEquals(LibrusTimetableResult.Unauthorized, repository(status = 401, cache = cache).load("2026-11-30"))
     }
 
+    @Test fun keepsTimetableSubstitutionWhenMatchedRecordHasNoReplacementDetails() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":1,"Subject":{"Name":"Physics"},"Teacher":{"Name":"Anna Nowak"},
+          "OrgTeacher":{"Name":"Jan Kowalski"},"IsSubstitutionClass":true
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{"Substitutions":[{"Date":"2026-11-30","LessonNo":1}]}""",
+                    "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertTrue(lesson.substitution)
+        assertEquals("Jan Kowalski", lesson.originalTeacher)
+        assertEquals("Anna Nowak", lesson.teacher)
+    }
+
     @Test fun showsOriginalAndReplacementForSubjectTeacherAndRoom() {
         val timetable = """{"Timetable":{"2026-11-30":[[{
           "LessonNo":1,"Subject":{"Name":"Mathematics"},"Teacher":{"Name":"Jan Kowalski"},
