@@ -228,7 +228,7 @@ private fun MojaSzkolaApp(
                         if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                             diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
-                        if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                        if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                             diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
                     }
@@ -287,6 +287,7 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     Text("Перевірка збереженої сесії…")
                 } else if (authenticated) {
+                    if (dashboardTab == 4) {
                     accounts.forEachIndexed { index, account ->
                         Button(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -330,7 +331,7 @@ private fun MojaSzkolaApp(
                                                     if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
-                                                    if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                                    if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                 }
@@ -356,6 +357,7 @@ private fun MojaSzkolaApp(
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { addingAccount = true; authenticated = false; errorMessage = null }
                         ) { Text("Додати дитину") }
+                    }
                     }
                     SchoolDashboardContent(
                         restoredStatus = restoredStatus,
@@ -399,7 +401,7 @@ private fun MojaSzkolaApp(
                                             loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                                 diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
-                                            loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                            loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                                 diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                         }
@@ -412,6 +414,7 @@ private fun MojaSzkolaApp(
                         },
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
+                        childName = accounts.firstOrNull { it.accountId == activeAccountId }?.displayName.orEmpty(),
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
@@ -424,6 +427,7 @@ private fun MojaSzkolaApp(
                             }
                         }
                     )
+                    if (dashboardTab == 4) {
                     Button(onClick = {
                         scope.launch {
                             onLogout()
@@ -444,6 +448,7 @@ private fun MojaSzkolaApp(
                             errorMessage = null
                         }
                     }) { Text("Вийти") }
+                    }
                 } else {
                     if (addingAccount && activeAccountId != null) {
                         Button(onClick = {
@@ -522,7 +527,7 @@ private fun MojaSzkolaApp(
                                             if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
-                                            if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                            if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                         }
@@ -567,6 +572,22 @@ private fun MojaSzkolaApp(
             }
         )
     }
+}
+
+
+private suspend fun loadTeacherSubjectsForHomework(
+    onLoadTimetable: suspend (String) -> LibrusTimetableResult,
+    currentWeekStart: String,
+    displayedWeek: LibrusTimetableWeek?
+): Map<String, String> {
+    val currentWeek = if (displayedWeek?.weekStart == currentWeekStart) {
+        displayedWeek
+    } else {
+        (onLoadTimetable(currentWeekStart) as? LibrusTimetableResult.Success)?.week
+    }
+    val nextWeekStart = LocalDate.parse(currentWeekStart).plusWeeks(1).toString()
+    val nextWeek = (onLoadTimetable(nextWeekStart) as? LibrusTimetableResult.Success)?.week
+    return LibrusHomeworkRepository.teacherSubjectMap(listOfNotNull(currentWeek, nextWeek))
 }
 
 private suspend fun loadProfile(
