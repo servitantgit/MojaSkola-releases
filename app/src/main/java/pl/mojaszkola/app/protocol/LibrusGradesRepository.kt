@@ -160,14 +160,14 @@ class LibrusGradesRepository(
         val subjects = mutableMapOf<String, String>()
         collectSubjects((root as? JsonObject)?.get("Resources") as? JsonObject, subjects)
 
-        val categoryNames = when (sourceType) {
+        val categoryNames = if (collection.isEmpty()) emptyMap() else when (sourceType) {
             "point" -> loadLookup("grades-point-categories", "Categories", "Name")
             "descriptive" -> loadLookup("grades-descriptive-skills", "Skills", "Name")
             "text" -> loadLookup("grades-text-categories", "Categories", "Name")
             "behaviour" -> loadLookup("grades-behaviour-types", "Types", "Shortcut", "ShortName", "Symbol", "Name")
             else -> emptyMap()
         }
-        val commentNames = when (sourceType) {
+        val commentNames = if (collection.isEmpty()) emptyMap() else when (sourceType) {
             "point" -> loadLookup("grades-point-comments", "Comments", "Text")
             "descriptive" -> loadLookup("grades-descriptive-comments", "Comments", "Text")
             "behaviour" -> loadLookup("grades-behaviour-comments", "Comments", "Text")
@@ -225,6 +225,7 @@ class LibrusGradesRepository(
         categories: Map<String, String>,
         comments: Map<String, String>
     ): LibrusGrade? {
+        if (sourceType == "text" && item["ShowInGradesView"] == JsonPrimitive(false)) return null
         val categoryRef = item["Category"] as? JsonObject
         val categoryId = categoryRef?.string("Id")
             ?: (item["Skill"] as? JsonObject)?.string("Id")
@@ -270,12 +271,7 @@ class LibrusGradesRepository(
         }.orEmpty()
         val directComment = item.string("Comment") ?: item.string("Description").orEmpty()
         val resolvedComments = commentIds.mapNotNull(comments::get).filter(String::isNotBlank).joinToString("; ")
-        val extra = if (sourceType == "point") {
-            val points = item.string("GradeValue")
-            val max = categoryId?.let { categories[it] }
-            if (!points.isNullOrBlank() && max != null) "Punkty: $points/$max" else ""
-        } else ""
-        val comment = listOf(directComment, resolvedComments, extra).filter(String::isNotBlank).joinToString(" · ")
+        val comment = listOf(directComment, resolvedComments).filter(String::isNotBlank).joinToString(" · ")
         val date = normalizeAdditionalDate(item.string("Date") ?: item.string("AddDate") ?: item.string("AddedDate").orEmpty())
         val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
         val teacher = when (teacherValue) {

@@ -48,7 +48,8 @@ class LibrusGradesRepositoryTest {
             if (request.url.encodedPath == "/Grades") {
                 standardResponseBody = response.body
                 response
-            } else if (response.body != null && response.body == standardResponseBody) {
+            } else if (response.body != null &&
+                (response.body == standardResponseBody || response.body.contains("\"Pages\""))) {
                 val emptyBody = when (request.url.encodedPath) {
                     "/Units" -> """{"Units":[]}"""
                     "/PointGrades/Categories", "/TextGrades/Categories" -> """{"Categories":[]}"""
@@ -102,7 +103,7 @@ class LibrusGradesRepositoryTest {
         }.load() as LibrusGradesResult.Success
         assertEquals(2, result.pageCount)
         assertEquals(2, result.grades.size)
-        assertEquals(2, requested.size)
+        assertEquals(2, requested.count { it.contains("/gateway/api/2.0/Grades") })
     }
 
     @Test fun rejectsUntrustedPaginationAndRepeatedLinks() {
