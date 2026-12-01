@@ -334,6 +334,7 @@ private fun MojaSzkolaApp(
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                 }
+                                                dashboardFreshness = onDashboardFreshness(weekStart)
                                             }
                                             else -> {
                                                 authenticated = false
@@ -419,6 +420,7 @@ private fun MojaSzkolaApp(
                                     { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
                                     diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                 }
+                                dashboardFreshness = onDashboardFreshness(targetWeek)
                             }
                         }
                     )
@@ -524,6 +526,7 @@ private fun MojaSzkolaApp(
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                         }
+                                        dashboardFreshness = onDashboardFreshness(weekStart)
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
                                     } catch (_: LibrusLoginRejectedException) {
