@@ -504,6 +504,59 @@ class LibrusTimetableRepositoryTest {
         assertEquals("101", lesson.room)
     }
 
+    @Test fun resolvesTimetableAndSubstitutionIdsFromFscGlobalDirectories() {
+        val directoryCatalog = ProtocolCatalogValidator().validate("""{
+          "catalogFormatVersion":"1.0","protocolId":"librus-synergia","protocolVersion":"1.0.0",
+          "minimumEngineVersion":"1.0.0","baseUrls":{"gateway":"https://synergia.librus.pl/gateway/api/2.0"},
+          "security":{"httpsOnly":true},
+          "endpoints":[
+            {"id":"timetables","method":"GET","baseUrlId":"gateway","path":"/Timetables","query":{"weekStart":"YYYY-MM-DD"}},
+            {"id":"substitutions","method":"GET","baseUrlId":"gateway","path":"/Substitutions"},
+            {"id":"substitutions-calendar-fallback","method":"GET","baseUrlId":"gateway","path":"/Calendars/Substitutions"},
+            {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
+            {"id":"users","method":"GET","baseUrlId":"gateway","path":"/Users"},
+            {"id":"classrooms","method":"GET","baseUrlId":"gateway","path":"/Classrooms"}
+          ],
+          "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
+        }""")
+        val directoryEndpoints = ProtocolEndpointCatalog.from(directoryCatalog)
+        val directoryFactory = ProtocolRequestFactory(
+            directoryEndpoints, ProtocolUrlResolver(directoryCatalog, directoryEndpoints)
+        )
+        val repository = LibrusTimetableRepository(directoryFactory, LibrusAuthenticationExecutor { request ->
+            val response = when (request.url.encodedPath) {
+                "/gateway/api/2.0/Timetables" -> """{"Timetable":{"2026-11-30":[[{
+                    "LessonNo":1,"Subject":{"Id":10},"Teacher":{"Id":20},"Classroom":{"Id":30}
+                }]]}}"""
+                "/gateway/api/2.0/Subjects" -> """{"Subjects":[
+                    {"Id":10,"Name":"Język polski"},{"Id":11,"Name":"Historia"}]}"""
+                "/gateway/api/2.0/Users" -> """{"Users":[
+                    {"Id":20,"FirstName":"Magdalena","LastName":"Nowak"},
+                    {"Id":21,"FirstName":"Anna","LastName":"Kowalska"}]}"""
+                "/gateway/api/2.0/Classrooms" -> """{"Classrooms":[
+                    {"Id":30,"Name":"101"},{"Id":31,"Name":"205"}]}"""
+                "/gateway/api/2.0/Substitutions" -> """{"Substitutions":[{
+                    "Date":"2026-11-30","LessonNo":1,
+                    "OrgSubject":{"Id":10},"Subject":{"Id":11},
+                    "OrgTeacher":{"Id":20},"Teacher":{"Id":21},
+                    "OrgClassroom":{"Id":30},"Classroom":{"Id":31}
+                }]}"""
+                else -> """{"Substitutions":[]}"""
+            }
+            LibrusAuthenticationHttpResponse(200, response, "application/json", null, request.url)
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Język polski", lesson.originalSubject)
+        assertEquals("Historia", lesson.subject)
+        assertEquals("Magdalena Nowak", lesson.originalTeacher)
+        assertEquals("Anna Kowalska", lesson.teacher)
+        assertEquals("101", lesson.originalRoom)
+        assertEquals("205", lesson.room)
+        assertTrue(lesson.substitution)
+    }
+
     private class FakeTimetableCache : LibrusTimetableCache {
         private val records = mutableMapOf<String, LibrusTimetableWeek>()
         override fun read(weekStart: String): LibrusTimetableWeek? = records[weekStart]
