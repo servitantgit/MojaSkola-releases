@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,10 +36,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
+import java.time.LocalDate
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusProfileResult
+import pl.mojaszkola.app.protocol.LibrusTimetableResult
+import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 
 class MainActivity : ComponentActivity() {
@@ -60,6 +66,9 @@ class MainActivity : ComponentActivity() {
                 onLoadClass = {
                     withContext(Dispatchers.IO) { container.loadLibrusClass() }
                 },
+                onLoadTimetable = { weekStart ->
+                    withContext(Dispatchers.IO) { container.loadLibrusTimetable(weekStart) }
+                },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
                         container.librusAuthenticationCoordinator.login(login, password)
@@ -76,6 +85,7 @@ private fun MojaSzkolaApp(
     onLogout: suspend () -> Unit,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadClass: suspend () -> LibrusClassResult,
+    onLoadTimetable: suspend (String) -> LibrusTimetableResult,
     onLogin: suspend (String, String) -> Unit
 ) {
     var login by remember { mutableStateOf("") }
@@ -89,6 +99,10 @@ private fun MojaSzkolaApp(
     var profileStatus by remember { mutableStateOf<String?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
     var classStatus by remember { mutableStateOf<String?>(null) }
+    var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
+    var timetableLoading by remember { mutableStateOf(false) }
+    var timetableStatus by remember { mutableStateOf<String?>(null) }
+    val weekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -100,9 +114,15 @@ private fun MojaSzkolaApp(
                         authenticated = false
                         scope.launch { onLogout() }
                     }
-                    if (profileAuthorized) loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
-                        authenticated = false
-                        scope.launch { onLogout() }
+                    if (profileAuthorized) {
+                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                            authenticated = false
+                            scope.launch { onLogout() }
+                        }
+                        if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                            authenticated = false
+                            scope.launch { onLogout() }
+                        }
                     }
                 }
                 SessionRestoreResult.RestoredLocally -> {
@@ -168,6 +188,27 @@ private fun MojaSzkolaApp(
                         Spacer(Modifier.height(8.dp))
                         Text(it, style = MaterialTheme.typography.bodyMedium)
                     }
+                    Spacer(Modifier.height(16.dp))
+                    Text("Розклад на тиждень від $weekStart", style = MaterialTheme.typography.titleMedium)
+                    if (timetableLoading) {
+                        CircularProgressIndicator()
+                    }
+                    timetableStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    timetable?.days?.toSortedMap()?.forEach { (date, lessons) ->
+                        Spacer(Modifier.height(12.dp))
+                        Text(date, style = MaterialTheme.typography.titleSmall)
+                        lessons.forEach { lesson ->
+                            val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
+                            val details = listOf(time, lesson.teacher, lesson.room).filter { it.isNotBlank() }.joinToString(" · ")
+                            Text(buildString {
+                                if (lesson.number != null) append("${lesson.number}. ")
+                                append(lesson.subject)
+                                if (lesson.cancelled) append(" · скасовано")
+                                else if (lesson.substitution) append(" · заміна")
+                                if (details.isNotBlank()) append("\n$details")
+                            }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
+                        }
+                    }
                     Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
@@ -177,6 +218,8 @@ private fun MojaSzkolaApp(
                             restoredStatus = null
                             profileStatus = null
                             classStatus = null
+                            timetable = null
+                            timetableStatus = null
                             errorMessage = null
                         }
                     }) { Text("Вийти") }
@@ -222,9 +265,15 @@ private fun MojaSzkolaApp(
                                             authenticated = false
                                             scope.launch { onLogout() }
                                         }
-                                        if (profileAuthorized) loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
-                                            authenticated = false
-                                            scope.launch { onLogout() }
+                                        if (profileAuthorized) {
+                                            val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                                                authenticated = false
+                                                scope.launch { onLogout() }
+                                            }
+                                            if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                                authenticated = false
+                                                scope.launch { onLogout() }
+                                            }
                                         }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
@@ -291,7 +340,7 @@ private suspend fun loadClass(
     onLoading: (Boolean) -> Unit,
     onStatus: (String) -> Unit,
     onUnauthorized: () -> Unit
-) {
+): Boolean {
     onLoading(true)
     try {
         val result = onLoadClass()
@@ -304,10 +353,44 @@ private suspend fun loadClass(
                 LibrusClassResult.Unknown -> "Не вдалося розпізнати відповідь із даними класу."
             }
         )
+        return result != LibrusClassResult.Unauthorized
     } catch (cancelled: CancellationException) {
         throw cancelled
     } catch (_: Exception) {
         onStatus("Не вдалося завантажити дані класу Librus.")
+        return true
+    } finally {
+        onLoading(false)
+    }
+}
+
+private suspend fun loadTimetable(
+    onLoadTimetable: suspend (String) -> LibrusTimetableResult,
+    weekStart: String,
+    onLoading: (Boolean) -> Unit,
+    onWeek: (LibrusTimetableWeek?) -> Unit,
+    onStatus: (String) -> Unit,
+    onUnauthorized: () -> Unit
+) {
+    onLoading(true)
+    try {
+        when (val result = onLoadTimetable(weekStart)) {
+            is LibrusTimetableResult.Success -> {
+                onWeek(result.week)
+                onStatus(if (result.week.days.isEmpty()) "На цей тиждень уроків не знайдено." else "")
+            }
+            LibrusTimetableResult.Unauthorized -> {
+                onUnauthorized()
+                onWeek(null)
+                onStatus("Сесія Librus завершилася. Потрібно увійти знову.")
+            }
+            LibrusTimetableResult.Unavailable -> onStatus("Розклад тимчасово недоступний.")
+            LibrusTimetableResult.Unknown -> onStatus("Не вдалося розпізнати відповідь із розкладом Librus.")
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        onStatus("Не вдалося завантажити розклад Librus.")
     } finally {
         onLoading(false)
     }
