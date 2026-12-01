@@ -8,7 +8,7 @@ The Android grades module currently implements the standard `GET /Grades` collec
 - Follows only `Pages.Next` links on the original HTTPS Librus origin and exact collection path.
 - Uses the catalog pagination maximum (bounded to 100 pages); detects repeated URLs.
 - HTTP 401 expires the authenticated session; 403 and unknown payloads do not clear it; 5xx/network errors are unavailable.
-- Grade responses are currently held in memory and are not persisted.
+- Standard grades are loaded after successful login or validated session restore and displayed in the authenticated screen. Grade responses are currently held in memory and are not persisted.
 
 ## Remaining grade sources
 

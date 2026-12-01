@@ -7,6 +7,8 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
+import pl.mojaszkola.app.protocol.LibrusGradesRepository
+import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusTimetableRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusCookieJar
@@ -89,6 +91,24 @@ class AppContainer(
             LibrusTimetableRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load(weekStart)
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusTimetableResult.Unknown
+        }
+    }
+
+    /** Loads standard grades with the same app-scoped authenticated cookie jar. */
+    fun loadLibrusGrades(): LibrusGradesResult {
+        val catalog = when (val result = protocolCatalogRepository.refresh()) {
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusGradesResult.Unavailable
+        }
+        return try {
+            val endpoints = ProtocolEndpointCatalog.from(catalog)
+            val resolver = ProtocolUrlResolver(catalog, endpoints)
+            val factory = ProtocolRequestFactory(endpoints, resolver)
+            LibrusGradesRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+        } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
+            LibrusGradesResult.Unknown
         }
     }
 

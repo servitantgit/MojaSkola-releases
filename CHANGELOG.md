@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Connected the standard `/Grades` repository to the authenticated app flow. Standard grades load after profile, class and timetable data, display value, subject, category, date, semester, teacher and comment, and report unauthorized sessions without silently retaining stale grades.
+
 - Added optional timetable substitution enrichment from `/Substitutions` with the catalog-declared `/Calendars/Substitutions` fallback. Matching uses date and lesson number; original values and notes are retained and displayed. A substitution-source failure does not discard a valid timetable, while HTTP 401 expires the session.
 
 - Added previous-week, next-week, and current-week navigation to the authenticated timetable screen. Week requests clear stale lesson data and disable navigation while loading.

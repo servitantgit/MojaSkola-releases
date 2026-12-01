@@ -43,6 +43,8 @@ import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusLoginRejectedException
 import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusProfileResult
+import pl.mojaszkola.app.protocol.LibrusGradesResult
+import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
@@ -63,6 +65,9 @@ class MainActivity : ComponentActivity() {
                 },
                 onLoadProfile = {
                     withContext(Dispatchers.IO) { container.loadLibrusProfile() }
+                },
+                onLoadGrades = {
+                    withContext(Dispatchers.IO) { container.loadLibrusGrades() }
                 },
                 onLoadClass = {
                     withContext(Dispatchers.IO) { container.loadLibrusClass() }
@@ -85,6 +90,7 @@ private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
     onLoadProfile: suspend () -> LibrusProfileResult,
+    onLoadGrades: suspend () -> LibrusGradesResult,
     onLoadClass: suspend () -> LibrusClassResult,
     onLoadTimetable: suspend (String) -> LibrusTimetableResult,
     onLogin: suspend (String, String) -> Unit
@@ -99,6 +105,9 @@ private fun MojaSzkolaApp(
     var restoredStatus by remember { mutableStateOf<String?>(null) }
     var profileStatus by remember { mutableStateOf<String?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
+    var grades by remember { mutableStateOf<List<LibrusGrade>>(emptyList()) }
+    var gradesStatus by remember { mutableStateOf<String?>(null) }
+    var gradesLoading by remember { mutableStateOf(false) }
     var classStatus by remember { mutableStateOf<String?>(null) }
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
@@ -122,6 +131,10 @@ private fun MojaSzkolaApp(
                             scope.launch { onLogout() }
                         }
                         if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                            authenticated = false
+                            scope.launch { onLogout() }
+                        }
+                        if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
                             authenticated = false
                             scope.launch { onLogout() }
                         }
@@ -267,6 +280,22 @@ private fun MojaSzkolaApp(
                         }
                     }
                     Spacer(Modifier.height(20.dp))
+                    Text("Оцінки", style = MaterialTheme.typography.titleMedium)
+                    if (gradesLoading) CircularProgressIndicator()
+                    gradesStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    grades.forEach { grade ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            Text(
+                                listOf(grade.value, grade.subject).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = MaterialTheme.typography.bodyLarge
+                            )
+                            val metadata = listOf(grade.category, grade.date, grade.semester, grade.teacher)
+                                .filter { it.isNotBlank() }.joinToString(" · ")
+                            if (metadata.isNotBlank()) Text(metadata, style = MaterialTheme.typography.bodySmall)
+                            if (grade.comment.isNotBlank()) Text(grade.comment, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
                             onLogout()
@@ -277,6 +306,8 @@ private fun MojaSzkolaApp(
                             classStatus = null
                             timetable = null
                             timetableStatus = null
+                            grades = emptyList()
+                            gradesStatus = null
                             errorMessage = null
                         }
                     }) { Text("Вийти") }
@@ -328,6 +359,10 @@ private fun MojaSzkolaApp(
                                                 scope.launch { onLogout() }
                                             }
                                             if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                                authenticated = false
+                                                scope.launch { onLogout() }
+                                            }
+                                            if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
@@ -416,6 +451,37 @@ private suspend fun loadClass(
     } catch (_: Exception) {
         onStatus("Не вдалося завантажити дані класу Librus.")
         return true
+    } finally {
+        onLoading(false)
+    }
+}
+
+private suspend fun loadGrades(
+    onLoadGrades: suspend () -> LibrusGradesResult,
+    onLoading: (Boolean) -> Unit,
+    onGrades: (List<LibrusGrade>) -> Unit,
+    onStatus: (String) -> Unit,
+    onUnauthorized: () -> Unit
+) {
+    onLoading(true)
+    try {
+        when (val result = onLoadGrades()) {
+            is LibrusGradesResult.Success -> {
+                onGrades(result.grades)
+                onStatus(if (result.grades.isEmpty()) "Оцінок не знайдено." else "")
+            }
+            LibrusGradesResult.Unauthorized -> {
+                onUnauthorized()
+                onGrades(emptyList())
+                onStatus("Сесія Librus завершилася. Потрібно увійти знову.")
+            }
+            LibrusGradesResult.Unavailable -> onStatus("Оцінки тимчасово недоступні.")
+            LibrusGradesResult.Unknown -> onStatus("Не вдалося розпізнати відповідь з оцінками Librus.")
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        onStatus("Не вдалося завантажити оцінки Librus.")
     } finally {
         onLoading(false)
     }
