@@ -20,7 +20,8 @@ The normalization follows the existing FSC implementation in `functions/lib/libr
 
 ## Not implemented yet
 
-- UI rendering and week navigation.
+- Current-week UI rendering after a validated login/session restore. Lessons are grouped by date and show available number, subject, time, teacher, room, cancellation, and substitution data.
+- Week navigation.
 - Bell schedule enrichment.
 - Substitution enrichment from a separate endpoint.
 - Persistent timetable caching and offline refresh.
