@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+- Fix substitution resolution when the substitution response contains only partial resources by merging timetable and substitution resource indexes and trying alternative fields after unresolved references.
+- Add regression coverage for original/replacement subject, teacher, and classroom resolution with partial resource payloads.
+
 ## [0.1.7-rc.1] - 2026-12-01
 
 - Introduce the signed Android release build configuration and GitHub Release Candidate publishing workflow.
