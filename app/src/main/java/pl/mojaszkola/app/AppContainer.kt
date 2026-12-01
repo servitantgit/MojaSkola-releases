@@ -284,6 +284,158 @@ class AppContainer(
         listOf("timetable", "homework", "grades", "profile", "class").forEach(moduleCache::clearModule)
     }
 
+
+    private val accountRuntimes = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, pl.mojaszkola.app.session.LibrusAccountSessionRuntime>()
+    private val accountCoordinators = java.util.concurrent.ConcurrentHashMap<LibrusAccountId, LibrusAuthenticationCoordinator>()
+
+    private fun accountRuntime(accountId: LibrusAccountId) =
+        accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
+
+    /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
+    private fun accountCoordinator(accountId: LibrusAccountId): LibrusAuthenticationCoordinator =
+        accountCoordinators.computeIfAbsent(accountId) { id ->
+            val runtime = accountRuntime(id)
+            LibrusAuthenticationCoordinator(
+                loadCatalog = protocolCatalogRepository::refresh,
+                loginAction = { catalog, login, password ->
+                    val endpoints = ProtocolEndpointCatalog.from(catalog)
+                    val resolver = ProtocolUrlResolver(catalog, endpoints)
+                    val factory = ProtocolAuthenticationRequestFactory(endpoints, resolver)
+                    LibrusLoginClient(factory, LibrusAuthenticationTransport(runtime.cookieJar), runtime.cookieJar)
+                        .login(login, password)
+                },
+                sessionPersistence = runtime.persistence,
+                validateSession = { catalog ->
+                    val endpoints = ProtocolEndpointCatalog.from(catalog)
+                    val resolver = ProtocolUrlResolver(catalog, endpoints)
+                    val factory = ProtocolRequestFactory(endpoints, resolver)
+                    LibrusSessionValidator(factory, LibrusAuthenticationTransport(runtime.cookieJar)).validate()
+                }
+            )
+        }
+
+    /** Authenticates first, then registers the account. Failed logins never create registry entries. */
+    fun loginLibrusAccount(login: String, password: String): String {
+        val accountId = LibrusAccountId.fromLogin(login)
+        check(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId.value } ||
+            librusAccountRegistry.snapshot().accounts.size < 3) { "Maximum number of Librus accounts reached" }
+        try {
+            accountCoordinator(accountId).login(login, password)
+            librusAccountRegistry.add(login)
+            return accountId.value
+        } catch (error: Exception) {
+            accountRuntime(accountId).clear()
+            throw error
+        }
+    }
+
+    /** Restores and validates only the currently selected account. */
+    fun restoreActiveLibrusAccount(): Pair<String?, pl.mojaszkola.app.protocol.SessionRestoreResult> {
+        val activeId = librusAccountRegistry.snapshot().activeAccountId
+            ?: return null to pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession
+        val id = LibrusAccountId.fromValue(activeId)
+        return activeId to accountCoordinator(id).restoreAndValidateSession()
+    }
+
+    /** Changes the persisted selection and restores that account's own encrypted session. */
+    fun selectLibrusAccount(accountId: String): pl.mojaszkola.app.protocol.SessionRestoreResult {
+        librusAccountRegistry.select(accountId)
+        return accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreAndValidateSession()
+    }
+
+    /** Removes one account without touching any other account's session or cache. */
+    fun removeLibrusAccount(accountId: String) {
+        val id = LibrusAccountId.fromValue(accountId)
+        accountCoordinator(id).logout()
+        val scoped = accountScopedModuleCache(id)
+        listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
+        accountRuntimes.remove(id)
+        accountCoordinators.remove(id)
+        librusAccountRegistry.remove(accountId)
+    }
+
+    private fun accountCatalogFactory(): Pair<pl.mojaszkola.app.protocol.ProtocolCatalog, ProtocolRequestFactory>? {
+        val catalog = when (val result = protocolCatalogRepository.refresh()) {
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return null
+        }
+        val endpoints = ProtocolEndpointCatalog.from(catalog)
+        return catalog to ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
+    }
+
+    fun loadLibrusProfile(accountId: String): LibrusProfileResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusProfileResult.Unknown }
+            ?: return LibrusProfileResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val profileCache = object : LibrusProfileCache {
+            override fun read(): LibrusProfile? = cache.read("profile", "current")?.let {
+                runCatching { Json.decodeFromString<LibrusProfile>(it) }.getOrElse { cache.delete("profile", "current"); null }
+            }
+            override fun write(profile: LibrusProfile) { cache.save("profile", "current", Json.encodeToString(profile)) }
+        }
+        return LibrusProfileRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), profileCache).load()
+    }
+
+    fun loadLibrusClass(accountId: String): LibrusClassResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusClassResult.Unknown }
+            ?: return LibrusClassResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val classCache = object : LibrusClassCache {
+            override fun read(): LibrusClassMetadata? = cache.read("class", "current")?.let {
+                runCatching { Json.decodeFromString<LibrusClassMetadata>(it) }.getOrElse { cache.delete("class", "current"); null }
+            }
+            override fun write(metadata: LibrusClassMetadata) { cache.save("class", "current", Json.encodeToString(metadata)) }
+        }
+        return LibrusClassRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), classCache).load()
+    }
+
+    fun loadLibrusGrades(accountId: String): LibrusGradesResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusGradesResult.Unknown }
+            ?: return LibrusGradesResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val gradesCache = object : LibrusGradesCache {
+            override fun read(): LibrusGradesCacheSnapshot? = cache.read("grades", "current")?.let {
+                runCatching { Json.decodeFromString<LibrusGradesCacheSnapshot>(it) }.getOrElse { cache.delete("grades", "current"); null }
+            }
+            override fun write(snapshot: LibrusGradesCacheSnapshot) { cache.save("grades", "current", Json.encodeToString(snapshot)) }
+        }
+        return LibrusGradesRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), gradesCache).load()
+    }
+
+    fun loadLibrusHomework(accountId: String): LibrusHomeworkResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusHomeworkResult.Unknown }
+            ?: return LibrusHomeworkResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val homeworkCache = object : LibrusHomeworkCache {
+            override fun read(): List<pl.mojaszkola.app.protocol.LibrusHomework>? = cache.read("homework", "current")?.let {
+                runCatching { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(it) }.getOrElse { cache.delete("homework", "current"); null }
+            }
+            override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) { cache.save("homework", "current", Json.encodeToString(items)) }
+        }
+        return LibrusHomeworkRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), homeworkCache).load()
+    }
+
+    fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
+        val id = LibrusAccountId.fromValue(accountId)
+        val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusTimetableResult.Unknown }
+            ?: return LibrusTimetableResult.Unavailable
+        val cache = accountScopedModuleCache(id)
+        val timetableCache = object : LibrusTimetableCache {
+            override fun read(key: String): LibrusTimetableWeek? = cache.read("timetable", key)?.let {
+                runCatching { Json.decodeFromString<LibrusTimetableWeek>(it) }.getOrElse { cache.delete("timetable", key); null }
+            }
+            override fun write(week: LibrusTimetableWeek) { cache.save("timetable", week.weekStart, Json.encodeToString(week)) }
+        }
+        return LibrusTimetableRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), timetableCache).load(weekStart)
+    }
+
+
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {
         LibrusAuthenticationCoordinator(
             loadCatalog = protocolCatalogRepository::refresh,
