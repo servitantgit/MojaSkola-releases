@@ -32,6 +32,20 @@ class HomeworkListPresentationTest {
         assertEquals(emptyList<String>(), sections.past.map { it.id })
     }
 
+    @Test fun examsSortNearestFirstWhileKeepingUndatedItemsLast() {
+        val sections = splitHomeworkItems(
+            listOf(
+                LibrusHomework("far", "Math", "Far exam", "2026-12-20", "", kind = "exam"),
+                LibrusHomework("near", "Math", "Near exam", "2026-12-03", "", kind = "exam"),
+                LibrusHomework("today", "Math", "Today exam", "2026-12-01", "", kind = "exam"),
+                LibrusHomework("undated", "Math", "No date", "", "", kind = "exam")
+            ),
+            LocalDate.parse("2026-12-01"),
+            nearestFirst = true
+        )
+        assertEquals(listOf("today", "near", "far", "undated"), sections.currentAndFuture.map { it.id })
+    }
+
     @Test fun malformedDatesAreNotSilentlyHidden() {
         val sections = splitHomeworkItems(
             listOf(LibrusHomework("invalid", "Math", "Invalid date", "not-a-date", "")),
