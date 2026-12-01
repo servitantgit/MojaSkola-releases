@@ -1,6 +1,6 @@
 # MojaSzkola architecture
 
-Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, OAuth authentication transport, multi-step login orchestration, encrypted session persistence, and an initial Compose login screen are implemented. The application container connects the catalog repository, login client, shared cookie jar, and encrypted session persistence through an authentication coordinator. Network login runs on an IO dispatcher. Startup restoration of the encrypted cookie snapshot is integrated into the Compose launch flow. The startup flow validates restored sessions through the protected current-user `Me` gateway endpoint. A valid JSON `Me` response confirms the session; HTTP 401 expires and clears it. Network failures, HTTP 403, and unknown response shapes preserve the encrypted snapshot. The current-user profile response is now parsed into a typed, in-memory profile model; the confirmed user display name is extracted from `User.FirstName` and `User.LastName` and shown in the authenticated screen; persistent personal-data caching is still pending.
+Status: Android project scaffold, protocol catalog client/validation, bounded endpoint interpretation, OAuth authentication transport, multi-step login orchestration, encrypted session persistence, current-user profile and class metadata loading, and current-week timetable loading with Compose week navigation are implemented. The application container connects the catalog repository, login client, shared cookie jar, and encrypted session persistence through an authentication coordinator. Network login runs on an IO dispatcher. Startup restoration of the encrypted cookie snapshot is integrated into the Compose launch flow. The startup flow validates restored sessions through the protected current-user `Me` gateway endpoint. A valid JSON `Me` response confirms the session; HTTP 401 expires and clears it. Network failures, HTTP 403, and unknown response shapes preserve the encrypted snapshot. The current-user profile response is parsed into a typed, in-memory profile model; the confirmed user display name is extracted from `User.FirstName` and `User.LastName` and shown in the authenticated screen. Class metadata is loaded without assuming undocumented display-name fields. The weekly timetable is normalized and displayed with previous/next/current-week navigation; persistent personal-data caching is still pending.
 
 ## Product
 
@@ -126,6 +126,8 @@ Do not run frequent automated logins against the upstream service.
 - [x] Automatic local restoration of the encrypted session snapshot during app startup, with explicit local-only status and logout.
 - [x] Startup validation of restored sessions through the protected `Me` gateway endpoint, with conservative expiry and offline handling.
 - [x] Current-user profile repository connected to the application container and Compose authenticated screen; profile response remains in memory only.
+- [x] Current class metadata and weekly timetable repositories connected to the authenticated screen.
+- [x] Current-week timetable display with previous/next week navigation and a current-week shortcut.
 - [ ] Personal-data modules.
 - [ ] First personal-data modules and local persistence.
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added previous-week, next-week, and current-week navigation to the authenticated timetable screen. Week requests clear stale lesson data and disable navigation while loading.
+
 - Connected the encrypted session store, versioned cookie codec, and in-memory Librus cookie jar through an app-scoped session persistence service. Only complete sessions can be saved; invalid or incomplete snapshots are discarded, and logout clears both memory and encrypted storage.
 
 - Added a versioned, bounded cookie snapshot codec that preserves host-only/domain, path, Secure, HttpOnly, session/persistent, and expiry attributes without storing credentials.

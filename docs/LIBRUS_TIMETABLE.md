@@ -18,10 +18,14 @@ Resource IDs are resolved against `Resources.Subjects`, `Resources.Users`/`Teach
 
 The normalization follows the existing FSC implementation in `functions/lib/librus.js` (`parseTimetable`, `buildResourceMaps`, `flattenDayEntries`, and `entryToLesson`). It does not infer a class name or any undocumented timetable fields.
 
+## Compose UI and week navigation
+
+After a validated login or restored session, the app loads the current Monday-to-Sunday week and groups lessons by date. Available lesson number, subject, time, teacher, room, cancellation, and substitution details are displayed.
+
+The week controls request the previous or next Monday-based week, or return to the current week. Controls are disabled while a request is running, and the previous week's lessons are cleared when switching so they cannot be mistaken for the newly selected week. Requests continue to use the authenticated Librus transport.
+
 ## Not implemented yet
 
-- Current-week UI rendering after a validated login/session restore. Lessons are grouped by date and show available number, subject, time, teacher, room, cancellation, and substitution data.
-- Week navigation.
 - Bell schedule enrichment.
 - Substitution enrichment from a separate endpoint.
 - Persistent timetable caching and offline refresh.

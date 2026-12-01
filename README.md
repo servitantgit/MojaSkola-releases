@@ -4,7 +4,7 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The Android project contains a client for the public FSC protocol catalog, including compatibility validation and a local cache. The Librus OAuth login request, redirect-aware transport, cookie handling, response parsing, and multi-step login orchestration are implemented and covered by synthetic tests. An Android Keystore-backed AES-GCM session store, versioned cookie snapshot codec, validated cookie restoration, and app-scoped session persistence service are implemented. The service saves only complete sessions and clears invalid snapshots; login UI wiring and automatic startup restoration are pending. Personal-data modules are not implemented yet.
+The Android app connects directly to Librus using a validated declarative protocol catalog. OAuth login, redirect-aware transport, cookie handling, encrypted session persistence, startup session validation, current-user profile loading, class metadata loading, and weekly timetable loading are implemented. The authenticated screen displays the current timetable and supports previous/next week navigation. The app is currently read-only; persistent personal-data caching and additional school-information modules remain future work.
 
 ## Build
 
