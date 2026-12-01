@@ -40,6 +40,8 @@ class AccountScopedModuleCache(
         cache.save(accountId.moduleName(module), cacheKey, payload)
     fun read(module: String, cacheKey: String): String? =
         cache.read(accountId.moduleName(module), cacheKey)
+    fun updatedAt(module: String, cacheKey: String): Long? =
+        cache.updatedAt(accountId.moduleName(module), cacheKey)
     fun delete(module: String, cacheKey: String) =
         cache.delete(accountId.moduleName(module), cacheKey)
     fun clearModule(module: String) =
