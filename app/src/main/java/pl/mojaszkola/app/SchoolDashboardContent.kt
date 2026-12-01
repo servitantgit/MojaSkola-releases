@@ -259,13 +259,27 @@ private fun TimetableContent(
                                     lesson.cancelled -> Text("Скасовано", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
                                     lesson.substitution -> Text("Заміна", color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.labelMedium)
                                 }
-                                val original = listOfNotNull(
-                                    lesson.originalSubject?.takeIf { it != lesson.subject }?.let { "Було: $it" },
-                                    lesson.originalTeacher?.takeIf { it != lesson.teacher }?.let { "Вчитель: $it" },
-                                    lesson.originalRoom?.takeIf { it != lesson.room }?.let { "Кабінет: $it" }
-                                ).joinToString(" · ")
-                                if (original.isNotBlank()) Text(original, style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (lesson.substitution) {
+                                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                    Text("ЗАМІНА", style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text("БУЛО", style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold)
+                                            Text(lesson.originalSubject ?: lesson.subject, style = MaterialTheme.typography.bodyMedium)
+                                            Text("Учитель: ${lesson.originalTeacher ?: lesson.teacher}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Кабінет: ${lesson.originalRoom ?: lesson.room}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                            Text("СТАЛО", style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+                                            Text(lesson.subject, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                            Text("Учитель: ${lesson.teacher}", style = MaterialTheme.typography.bodySmall)
+                                            Text("Кабінет: ${lesson.room}", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
+                                }
                                 lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
