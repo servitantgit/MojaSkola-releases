@@ -85,8 +85,9 @@ class LibrusHomeworkRepositoryTest {
     @Test fun importsOnlyTestAndExamEntriesFromTheGeneralAgenda() {
         val result = repository(
             body = """{"HomeWorkAssignments":[{"Id":70,"Text":"Homework","DueDate":"2026-12-03"}]}""",
+            subjectsBody = """{"Subjects":[{"Id":14,"Name":"Biology"}]}""",
             agendaBody = """{"HomeWorks":[
-                {"Id":81,"Content":"Chapter 4 test","Date":"2026-12-08","Subject":{"Name":"Biology"},
+                {"Id":81,"Content":"Chapter 4 test","Date":"2026-12-08","Subject":{"Id":14},
                  "Category":{"Id":5},"TimeFrom":"09:45:00"},
                 {"Id":82,"Content":"School trip","Date":"2026-12-09","Category":{"Id":6}},
                 {"Id":83,"Content":"Kartkówka","Date":"2026-12-10","SubjectName":"Mathematics",
