@@ -436,6 +436,47 @@ class LibrusTimetableRepositoryTest {
         assertFalse(lesson.substitution)
     }
 
+    @Test fun mergesPartialSubstitutionResourcesAndFallsBackAfterUnresolvableCandidates() {
+        val timetable = """{
+          "Timetable":{"2026-11-30":[[{
+            "LessonNo":1,"Subject":{"Id":10},"Teacher":{"Id":20},"Classroom":{"Id":30}
+          }]]},
+          "Resources":{
+            "Subjects":[{"Id":10,"Name":"Język polski"},{"Id":11,"Name":"Historia"}],
+            "Users":[
+              {"Id":20,"FirstName":"Magdalena","LastName":"Nowak"},
+              {"Id":21,"FirstName":"Anna","LastName":"Kowalska"}
+            ],
+            "Classrooms":[{"Id":30,"Symbol":"101"},{"Id":31,"Symbol":"205"}]
+          }
+        }"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(200, """{
+                  "Resources":{"Subjects":[{"Id":11,"Name":"Historia"}]},
+                  "Substitutions":[{
+                    "Date":"2026-11-30","LessonNo":1,
+                    "OrgSubject":{"Id":999},"SubjectFrom":{"Id":10},"Subject":{"Id":11},
+                    "OrgTeacher":{"Id":20},"Teacher":{"Id":21},
+                    "OrgClassroom":{"Id":30},"Classroom":{"Id":31}
+                  }]
+                }""", "application/json", null, request.url)
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Język polski", lesson.originalSubject)
+        assertEquals("Historia", lesson.subject)
+        assertEquals("Magdalena Nowak", lesson.originalTeacher)
+        assertEquals("Anna Kowalska", lesson.teacher)
+        assertEquals("101", lesson.originalRoom)
+        assertEquals("205", lesson.room)
+        assertTrue(lesson.substitution)
+    }
+
     private class FakeTimetableCache : LibrusTimetableCache {
         private val records = mutableMapOf<String, LibrusTimetableWeek>()
         override fun read(weekStart: String): LibrusTimetableWeek? = records[weekStart]
