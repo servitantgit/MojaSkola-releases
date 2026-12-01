@@ -276,7 +276,7 @@ class LibrusGradesRepository(
             if (!points.isNullOrBlank() && max != null) "Punkty: $points/$max" else ""
         } else ""
         val comment = listOf(directComment, resolvedComments, extra).filter(String::isNotBlank).joinToString(" · ")
-        val date = normalizeDate(item.string("Date") ?: item.string("AddDate") ?: item.string("AddedDate").orEmpty())
+        val date = normalizeAdditionalDate(item.string("Date") ?: item.string("AddDate") ?: item.string("AddedDate").orEmpty())
         val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
         val teacher = when (teacherValue) {
             is JsonObject -> teacherValue.personName()
@@ -291,7 +291,7 @@ class LibrusGradesRepository(
             item.string("Semester") ?: item.string("Term").orEmpty(), teacher, comment, sourceType)
     }
 
-    private fun normalizeDate(raw: String): String {
+    private fun normalizeAdditionalDate(raw: String): String {
         if (raw.isBlank()) return ""
         val match = Regex("^(\\d{1,2})[./-](\\d{1,2})[./-](\\d{4})").find(raw.trim())
             ?: return raw.trim().take(10)
