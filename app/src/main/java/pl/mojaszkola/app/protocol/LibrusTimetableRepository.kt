@@ -98,7 +98,10 @@ class LibrusTimetableRepository(
         val endpoints = listOf(ENDPOINT_SUBSTITUTIONS to true, ENDPOINT_SUBSTITUTIONS_CALENDAR to false)
         for ((endpointId, acceptsWeek) in endpoints) {
             val request = try {
-                requestFactory.create(endpointId, if (acceptsWeek) mapOf(WEEK_START_PARAMETER to weekStart) else emptyMap())
+                requestFactory.create(
+                    endpointId = endpointId,
+                    queryParameters = if (acceptsWeek) mapOf(WEEK_START_PARAMETER to weekStart) else emptyMap()
+                )
             } catch (_: CatalogValidationException) { continue }
             val response = try { executor.execute(request) }
             catch (_: IOException) { continue }
