@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.1] - 2026-12-01
+
+- Bump Android `versionName` to `0.1.1` and `versionCode` to `2` for the next installable build.
+
 ## [Unreleased]
 
 - Fix homework subject resolution by loading the global Librus `/Users` directory, matching FSC behavior for assignments whose teacher is represented only by an ID.
