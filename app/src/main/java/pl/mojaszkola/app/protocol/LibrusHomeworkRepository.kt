@@ -2,6 +2,7 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.net.URLEncoder
+import java.util.Locale
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -39,7 +40,7 @@ class LibrusHomeworkRepository(
     private val executor: LibrusAuthenticationExecutor,
     private val cache: LibrusHomeworkCache? = null
 ) {
-    fun load(): LibrusHomeworkResult {
+    fun load(teacherSubjects: Map<String, String> = emptyMap()): LibrusHomeworkResult {
         val request = try {
             requestFactory.create(ENDPOINT_ID)
         } catch (_: CatalogValidationException) {
@@ -58,7 +59,7 @@ class LibrusHomeworkRepository(
             response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
             !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
-            else -> parseAssignments(response.body, loadSubjectDirectory())?.let {
+            else -> parseAssignments(response.body, loadSubjectDirectory(), teacherSubjects)?.let {
                 runCatching { cache?.write(it.first) }
                 LibrusHomeworkResult.Success(it.first, it.second)
             } ?: LibrusHomeworkResult.Unknown
@@ -71,7 +72,8 @@ class LibrusHomeworkRepository(
 
     private fun parseAssignments(
         body: String?,
-        directorySubjects: Map<String, String>
+        directorySubjects: Map<String, String>,
+        teacherSubjects: Map<String, String>
     ): Pair<List<LibrusHomework>, Int>? {
         if (body.isNullOrBlank()) return null
         val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return null
@@ -97,6 +99,7 @@ class LibrusHomeworkRepository(
             val subject = resolveSubject(subjectRef, subjects)
                 .ifBlank { resolveSubject(lessonSubjectRef, subjects) }
                 .ifBlank { item.string("SubjectName", "subjectName") }
+                .ifBlank { teacher.trim().lowercase(Locale.ROOT).let(teacherSubjects::get).orEmpty() }
             val date = item.string("DueDate", "dueDate", "Date", "date").take(10)
             val id = item.string("Id").takeIf(String::isNotBlank)?.let { "librus-hw-$it" }
                 ?: "librus-hw-" + URLEncoder.encode(
@@ -228,6 +231,29 @@ class LibrusHomeworkRepository(
         value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
 
     companion object {
+        /**
+         * Mirrors FSC's conservative teacher-to-subject fallback: infer only
+         * when every observed lesson for that teacher has the same subject.
+         */
+        fun teacherSubjectMap(week: LibrusTimetableWeek?): Map<String, String> =
+            teacherSubjectMap(listOfNotNull(week))
+
+        fun teacherSubjectMap(weeks: List<LibrusTimetableWeek>): Map<String, String> {
+            val subjectsByTeacher = mutableMapOf<String, MutableSet<String>>()
+            weeks.forEach { week ->
+                week.days.values.flatten().forEach { lesson ->
+                    val teacher = lesson.teacher.trim().lowercase(Locale.ROOT)
+                    val subject = lesson.subject.trim()
+                    if (teacher.isNotBlank() && subject.isNotBlank()) {
+                        subjectsByTeacher.getOrPut(teacher) { linkedSetOf() }.add(subject)
+                    }
+                }
+            }
+            return subjectsByTeacher.mapNotNull { (teacher, subjects) ->
+                subjects.singleOrNull()?.let { teacher to it }
+            }.toMap()
+        }
+
         const val ENDPOINT_ID = "homework-assignments"
         const val SUBJECTS_ENDPOINT_ID = "subjects"
         private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")

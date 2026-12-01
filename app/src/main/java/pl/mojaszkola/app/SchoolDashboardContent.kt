@@ -12,12 +12,11 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -42,15 +41,10 @@ internal fun SchoolDashboardContent(
     grades: List<LibrusGrade>, gradesLoading: Boolean, gradesStatus: String?,
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     profileLoading: Boolean, profileStatus: String?, classStatus: String?,
-    onWeekChange: (String) -> Unit
+    onWeekChange: (String) -> Unit,
+    selectedTab: Int,
+    onTabSelected: (Int) -> Unit
 ) {
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf(
-        Triple("Огляд", "🏠", 0),
-        Triple("Розклад", "🗓️", 1),
-        Triple("Оцінки", "⭐", 2),
-        Triple("Завдання", "📚", 3)
-    )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -65,21 +59,33 @@ internal fun SchoolDashboardContent(
                 }
             }
         }
-        TabRow(selectedTabIndex = selectedTab) {
-            tabs.forEach { (label, icon, index) ->
-                Tab(
-                    selected = selectedTab == index,
-                    onClick = { selectedTab = index },
-                    modifier = Modifier.semantics { contentDescription = label },
-                    icon = { Text(icon, style = MaterialTheme.typography.titleMedium) }
-                )
-            }
-        }
         when (selectedTab) {
-            0 -> OverviewContent(timetable, grades, homework) { selectedTab = it }
+            0 -> OverviewContent(timetable, grades, homework, onTabSelected)
             1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus)
+        }
+    }
+}
+
+@Composable
+internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
+    val tabs = listOf(
+        Triple("Огляд", "🏠", 0),
+        Triple("Розклад", "🗓️", 1),
+        Triple("Оцінки", "⭐", 2),
+        Triple("Завдання", "📚", 3)
+    )
+    NavigationBar {
+        tabs.forEach { (label, icon, index) ->
+            NavigationBarItem(
+                selected = selectedTab == index,
+                onClick = { onTabSelected(index) },
+                icon = { Text(icon, style = MaterialTheme.typography.titleMedium) },
+                label = null,
+                alwaysShowLabel = false,
+                modifier = Modifier.semantics { contentDescription = label }
+            )
         }
     }
 }

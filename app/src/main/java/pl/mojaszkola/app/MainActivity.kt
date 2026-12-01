@@ -21,11 +21,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -49,6 +51,7 @@ import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
+import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
@@ -99,10 +102,10 @@ class MainActivity : ComponentActivity() {
                         if (id == null) container.loadLibrusGrades() else container.loadLibrusGrades(id)
                     }
                 },
-                onLoadHomework = {
+                onLoadHomework = { teacherSubjects ->
                     withContext(Dispatchers.IO) {
                         val id = container.librusAccountRegistry.snapshot().activeAccountId
-                        if (id == null) container.loadLibrusHomework() else container.loadLibrusHomework(id)
+                        if (id == null) container.loadLibrusHomework(teacherSubjects) else container.loadLibrusHomework(id, teacherSubjects)
                     }
                 },
                 onLoadClass = {
@@ -135,7 +138,7 @@ private fun MojaSzkolaApp(
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadGrades: suspend () -> LibrusGradesResult,
-    onLoadHomework: suspend () -> LibrusHomeworkResult,
+    onLoadHomework: suspend (Map<String, String>) -> LibrusHomeworkResult,
     onLoadClass: suspend () -> LibrusClassResult,
     onLoadTimetable: suspend (String) -> LibrusTimetableResult,
     onLogin: suspend (String, String) -> Unit
@@ -151,6 +154,7 @@ private fun MojaSzkolaApp(
         }
     }
     var authenticated by remember { mutableStateOf(false) }
+    var dashboardTab by remember { mutableIntStateOf(0) }
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
@@ -196,7 +200,7 @@ private fun MojaSzkolaApp(
                         if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                             diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
-                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                        if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                             diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія залишені на пристрої."
                         }
                     }
@@ -232,8 +236,18 @@ private fun MojaSzkolaApp(
 
     MaterialTheme {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Scaffold(
+                bottomBar = {
+                    if (!restoreChecking && authenticated) {
+                        DashboardNavigationBar(
+                            selectedTab = dashboardTab,
+                            onTabSelected = { dashboardTab = it }
+                        )
+                    }
+                }
+            ) { contentPadding ->
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
@@ -287,7 +301,7 @@ private fun MojaSzkolaApp(
                                                     if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
-                                                    if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                                    if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                 }
@@ -330,6 +344,8 @@ private fun MojaSzkolaApp(
                         profileLoading = profileLoading,
                         profileStatus = profileStatus,
                         classStatus = classStatus,
+                        selectedTab = dashboardTab,
+                        onTabSelected = { dashboardTab = it },
                         onWeekChange = { targetWeek ->
                             weekStart = targetWeek
                             timetableStatus = null
@@ -439,7 +455,7 @@ private fun MojaSzkolaApp(
                                             if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
-                                            if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                            if (authenticated) loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
                                         diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                         }
@@ -469,6 +485,7 @@ private fun MojaSzkolaApp(
                         if (loading) CircularProgressIndicator() else Text("Увійти")
                     }
                 }
+            }
             }
         }
     }
@@ -578,7 +595,8 @@ private suspend fun loadGrades(
 }
 
 private suspend fun loadHomework(
-    onLoadHomework: suspend () -> LibrusHomeworkResult,
+    onLoadHomework: suspend (Map<String, String>) -> LibrusHomeworkResult,
+    teacherSubjects: Map<String, String>,
     onLoading: (Boolean) -> Unit,
     onHomework: (List<LibrusHomework>) -> Unit,
     onStatus: (String) -> Unit,
@@ -586,7 +604,7 @@ private suspend fun loadHomework(
 ) {
     onLoading(true)
     try {
-        when (val result = onLoadHomework()) {
+        when (val result = onLoadHomework(teacherSubjects)) {
             is LibrusHomeworkResult.Success -> {
                 onHomework(result.items)
                 onStatus(if (result.items.isEmpty()) "Домашніх завдань не знайдено." else "")

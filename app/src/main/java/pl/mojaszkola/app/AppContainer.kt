@@ -191,7 +191,7 @@ class AppContainer(
     }
 
     /** Loads actual homework assignments from the catalog-declared HomeWorkAssignments endpoint. */
-    fun loadLibrusHomework(): LibrusHomeworkResult {
+    fun loadLibrusHomework(teacherSubjects: Map<String, String> = emptyMap()): LibrusHomeworkResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
             is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
             is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
@@ -202,7 +202,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusHomeworkRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusHomeworkCache).load()
+            LibrusHomeworkRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusHomeworkCache).load(teacherSubjects)
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusHomeworkResult.Unknown
         }
@@ -411,7 +411,7 @@ class AppContainer(
         return LibrusGradesRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), gradesCache).load()
     }
 
-    fun loadLibrusHomework(accountId: String): LibrusHomeworkResult {
+    fun loadLibrusHomework(accountId: String, teacherSubjects: Map<String, String> = emptyMap()): LibrusHomeworkResult {
         val id = LibrusAccountId.fromValue(accountId)
         val pair = try { accountCatalogFactory() } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) { return LibrusHomeworkResult.Unknown }
             ?: return LibrusHomeworkResult.Unavailable
@@ -422,7 +422,7 @@ class AppContainer(
             }
             override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) { cache.save("homework", "current", Json.encodeToString(items)) }
         }
-        return LibrusHomeworkRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), homeworkCache).load()
+        return LibrusHomeworkRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), homeworkCache).load(teacherSubjects)
     }
 
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {

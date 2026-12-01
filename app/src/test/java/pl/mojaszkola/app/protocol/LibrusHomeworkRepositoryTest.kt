@@ -4,6 +4,7 @@ import java.io.IOException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.serialization.json.JsonObject
 
 class LibrusHomeworkRepositoryTest {
     private val catalog = ProtocolCatalogValidator().validate(
@@ -98,6 +99,48 @@ class LibrusHomeworkRepositoryTest {
         ).load() as LibrusHomeworkResult.Success
 
         assertEquals(listOf("Mathematics", "History"), result.items.map { it.subject })
+    }
+
+
+    @Test fun infersHomeworkSubjectFromTimetableOnlyForUniqueTeacherMatches() {
+        fun lesson(subject: String, teacher: String) = LibrusTimetableLesson(
+            date = "2026-12-01",
+            number = 1,
+            subject = subject,
+            teacher = teacher,
+            room = "",
+            start = "",
+            end = "",
+            cancelled = false,
+            substitution = false,
+            originalSubject = null,
+            originalTeacher = null,
+            originalRoom = null
+        )
+        val week = LibrusTimetableWeek(
+            weekStart = "2026-11-30",
+            timetable = JsonObject(emptyMap()),
+            resources = null,
+            days = mapOf("2026-12-01" to listOf(
+                lesson("Mathematics", "Jan Kowalski"),
+                lesson("Mathematics", "Jan Kowalski"),
+                lesson("Biology", "Anna Nowak"),
+                lesson("History", "Anna Nowak")
+            ))
+        )
+        val teacherSubjects = LibrusHomeworkRepository.teacherSubjectMap(week)
+        assertEquals("Mathematics", teacherSubjects["jan kowalski"])
+        assertTrue("Ambiguous teacher must not be assigned a guessed subject", "anna nowak" !in teacherSubjects)
+
+        val result = repository(
+            body = """{"HomeWorkAssignments":[
+                {"Id":51,"Text":"Solve","Teacher":{"Name":"Jan Kowalski"}},
+                {"Id":52,"Text":"Read","Teacher":{"Name":"Anna Nowak"}}
+            ]}"""
+        ).load(teacherSubjects) as LibrusHomeworkResult.Success
+
+        assertEquals("Mathematics", result.items[0].subject)
+        assertEquals("", result.items[1].subject)
     }
 
     @Test fun acceptsAlternateCollectionAndDoesNotTreatAgendaAsHomework() {
