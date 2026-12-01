@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,7 +103,8 @@ private fun MojaSzkolaApp(
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
     var timetableStatus by remember { mutableStateOf<String?>(null) }
-    val weekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
+    val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
+    var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
@@ -190,6 +192,51 @@ private fun MojaSzkolaApp(
                     }
                     Spacer(Modifier.height(16.dp))
                     Text("Розклад на тиждень від $weekStart", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            enabled = !timetableLoading,
+                            onClick = {
+                                val targetWeek = LocalDate.parse(weekStart).minusWeeks(1).toString()
+                                weekStart = targetWeek
+                                scope.launch {
+                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                        authenticated = false
+                                        scope.launch { onLogout() }
+                                    }
+                                }
+                            }
+                        ) { Text("← Попередній") }
+                        Button(
+                            enabled = !timetableLoading && weekStart != currentWeekStart,
+                            onClick = {
+                                weekStart = currentWeekStart
+                                scope.launch {
+                                    loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                        authenticated = false
+                                        scope.launch { onLogout() }
+                                    }
+                                }
+                            }
+                        ) { Text("Поточний") }
+                        Button(
+                            enabled = !timetableLoading,
+                            onClick = {
+                                val targetWeek = LocalDate.parse(weekStart).plusWeeks(1).toString()
+                                weekStart = targetWeek
+                                scope.launch {
+                                    loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                        authenticated = false
+                                        scope.launch { onLogout() }
+                                    }
+                                }
+                            }
+                        ) { Text("Наступний →") }
+                    }
                     if (timetableLoading) {
                         CircularProgressIndicator()
                     }
