@@ -1,11 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Connect timetable weeks to the encrypted Room cache. Validated, substitution-enriched weeks are restored on network I/O and HTTP 5xx failures; HTTP 401 is never hidden by cached data.
-
-## Unreleased
-
-- Added the Room-backed module cache foundation. Cache payloads are encrypted with a dedicated Android Keystore AES-GCM key before database writes; corrupt records are discarded. Network repositories and offline UI are not connected yet.
+- Persist validated timetable weeks and homework assignments in the encrypted Room cache. Cached data is used for network I/O failures and HTTP 5xx only; HTTP 401 and invalid responses are never masked.
+- Added the Room-backed module cache foundation. Cache payloads are encrypted with a dedicated Android Keystore AES-GCM key before database writes; corrupt records are discarded.
 
 
 - Added read-only homework assignment loading from the dedicated `/HomeWorkAssignments` collection, including subject/teacher resource resolution, synthetic tests, and authenticated-screen display. The general `/HomeWorks` agenda is deliberately not treated as homework.

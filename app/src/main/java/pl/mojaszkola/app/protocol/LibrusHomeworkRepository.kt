@@ -2,12 +2,14 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.net.URLEncoder
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@Serializable
 data class LibrusHomework(
     val id: String,
     val subject: String,
@@ -27,9 +29,15 @@ sealed interface LibrusHomeworkResult {
  * Loads homework assignments only from HomeWorkAssignments. The separate
  * HomeWorks endpoint is the general agenda and is deliberately not consulted.
  */
+interface LibrusHomeworkCache {
+    fun read(): List<LibrusHomework>?
+    fun write(items: List<LibrusHomework>)
+}
+
 class LibrusHomeworkRepository(
     private val requestFactory: ProtocolRequestFactory,
-    private val executor: LibrusAuthenticationExecutor
+    private val executor: LibrusAuthenticationExecutor,
+    private val cache: LibrusHomeworkCache? = null
 ) {
     fun load(): LibrusHomeworkResult {
         val request = try {
@@ -40,21 +48,26 @@ class LibrusHomeworkRepository(
         val response = try {
             executor.execute(request)
         } catch (_: IOException) {
-            return LibrusHomeworkResult.Unavailable
+            return cachedOrUnavailable()
         } catch (_: CatalogValidationException) {
             return LibrusHomeworkResult.Unknown
         }
         return when {
             response.statusCode == 401 -> LibrusHomeworkResult.Unauthorized
             response.statusCode == 403 -> LibrusHomeworkResult.Unknown
-            response.statusCode in 500..599 -> LibrusHomeworkResult.Unavailable
+            response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
             !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
             else -> parseAssignments(response.body)?.let {
+                runCatching { cache?.write(it.first) }
                 LibrusHomeworkResult.Success(it.first, it.second)
             } ?: LibrusHomeworkResult.Unknown
         }
     }
+
+    private fun cachedOrUnavailable(): LibrusHomeworkResult =
+        runCatching { cache?.read() }.getOrNull()?.let { LibrusHomeworkResult.Success(it, it.size) }
+            ?: LibrusHomeworkResult.Unavailable
 
     private fun parseAssignments(body: String?): Pair<List<LibrusHomework>, Int>? {
         if (body.isNullOrBlank()) return null

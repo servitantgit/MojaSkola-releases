@@ -131,6 +131,23 @@ class AppContainer(
         }
     }
 
+    private val librusHomeworkCache: LibrusHomeworkCache by lazy {
+        object : LibrusHomeworkCache {
+            override fun read(): List<pl.mojaszkola.app.protocol.LibrusHomework>? {
+                val payload = moduleCache.read("homework", "current") ?: return null
+                return runCatching { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(payload) }
+                    .getOrElse {
+                        moduleCache.delete("homework", "current")
+                        null
+                    }
+            }
+
+            override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) {
+                moduleCache.save("homework", "current", Json.encodeToString(items))
+            }
+        }
+    }
+
     /** Loads actual homework assignments from the catalog-declared HomeWorkAssignments endpoint. */
     fun loadLibrusHomework(): LibrusHomeworkResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
@@ -143,7 +160,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusHomeworkRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+            LibrusHomeworkRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusHomeworkCache).load()
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusHomeworkResult.Unknown
         }

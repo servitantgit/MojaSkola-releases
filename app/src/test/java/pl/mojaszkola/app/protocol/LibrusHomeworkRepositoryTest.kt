@@ -30,12 +30,13 @@ class LibrusHomeworkRepositoryTest {
         status: Int = 200,
         body: String? = """{"HomeWorkAssignments":[]}""",
         contentType: String? = "application/json",
-        failure: IOException? = null
+        failure: IOException? = null,
+        cache: LibrusHomeworkCache? = null
     ) = LibrusHomeworkRepository(factory, LibrusAuthenticationExecutor { request ->
         assertEquals("/gateway/api/2.0/HomeWorkAssignments", request.url.encodedPath)
         failure?.let { throw it }
         LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
-    })
+    }, cache)
 
     @Test fun parsesAssignmentsAndResolvesSubjectAndTeacherResources() {
         val result = repository(body = """
@@ -89,4 +90,30 @@ class LibrusHomeworkRepositoryTest {
         assertTrue(result.items.isEmpty())
         assertEquals(0, result.sourceCount)
     }
+
+    @Test fun storesAssignmentsAndRestoresThemAfterNetworkFailure() {
+        val cache = FakeHomeworkCache()
+        val online = repository(body = """{"HomeWorkAssignments":[{"Id":5,"Topic":"Read","SubjectName":"Biology"}]}""", cache = cache)
+            .load() as LibrusHomeworkResult.Success
+        assertEquals(1, online.items.size)
+        assertEquals(online.items, cache.read())
+
+        val offline = repository(failure = IOException("synthetic offline"), cache = cache)
+            .load() as LibrusHomeworkResult.Success
+        assertEquals(online.items, offline.items)
+    }
+
+    @Test fun doesNotUseCachedAssignmentsForUnauthorizedOrUnknownResponses() {
+        val cache = FakeHomeworkCache().apply { write(listOf(LibrusHomework("cached", "Math", "Task", "2026-12-01", "Teacher"))) }
+        assertEquals(LibrusHomeworkResult.Unauthorized, repository(status = 401, cache = cache).load())
+        assertEquals(LibrusHomeworkResult.Unknown, repository(status = 403, cache = cache).load())
+        assertEquals(LibrusHomeworkResult.Unknown, repository(body = """{"HomeWorks":[]}""", cache = cache).load())
+    }
+
+    private class FakeHomeworkCache : LibrusHomeworkCache {
+        private var items: List<LibrusHomework>? = null
+        override fun read(): List<LibrusHomework>? = items
+        override fun write(items: List<LibrusHomework>) { this.items = items }
+    }
+
 }
