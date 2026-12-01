@@ -42,15 +42,14 @@ class LibrusGradesRepositoryTest {
     private fun repository(
         handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse
     ): LibrusGradesRepository {
-        var standardResponseBody: String? = null
+        val standardResponseBodies = mutableSetOf<String>()
         return LibrusGradesRepository(factory, LibrusAuthenticationExecutor { request ->
             val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
             val response = handler(request)
             if (path == "/Grades") {
-                standardResponseBody = response.body
+                response.body?.let(standardResponseBodies::add)
                 response
-            } else if (response.body != null &&
-                (response.body == standardResponseBody)) {
+            } else if (response.body != null && response.body in standardResponseBodies) {
                 val emptyBody = when (path) {
                     "/Units" -> """{"Units":[]}"""
                     "/PointGrades/Categories", "/TextGrades/Categories" -> """{"Categories":[]}"""
