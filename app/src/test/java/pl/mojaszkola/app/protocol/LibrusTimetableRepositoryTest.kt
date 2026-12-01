@@ -23,6 +23,19 @@ class LibrusTimetableRepositoryTest {
               "baseUrlId":"gateway",
               "path":"/Timetables",
               "query":{"weekStart":"YYYY-MM-DD"}
+            },
+            {
+              "id":"substitutions",
+              "method":"GET",
+              "baseUrlId":"gateway",
+              "path":"/Substitutions",
+              "query":{"weekStart":"YYYY-MM-DD"}
+            },
+            {
+              "id":"substitutions-calendar-fallback",
+              "method":"GET",
+              "baseUrlId":"gateway",
+              "path":"/Calendars/Substitutions"
             }
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -39,9 +52,13 @@ class LibrusTimetableRepositoryTest {
         failure: IOException? = null
     ) = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
         failure?.let { throw it }
-        assertEquals("/gateway/api/2.0/Timetables", request.url.encodedPath)
-        assertEquals("2026-11-30", request.url.queryParameter("weekStart"))
-        LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
+        if (request.url.encodedPath == "/gateway/api/2.0/Timetables") {
+            assertEquals("2026-11-30", request.url.queryParameter("weekStart"))
+            LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
+        } else {
+            assertTrue(request.url.encodedPath.endsWith("/Substitutions"))
+            LibrusAuthenticationHttpResponse(404, null, "application/json", null, request.url)
+        }
     })
 
     @Test fun requestsTheDeclaredWeekStartAndPreservesTimetableAndResources() {
@@ -146,6 +163,105 @@ class LibrusTimetableRepositoryTest {
             body = """{"Timetable":{"2026-11-30":[[{"Teacher":{"Name":"Jan Kowalski"}}]]}}"""
         ).load("2026-11-30") as LibrusTimetableResult.Success
         assertTrue(result.week.days.getValue("2026-11-30").isEmpty())
+    }
+
+    @Test fun enrichesLessonsFromTheSubstitutionEndpoint() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":1,"Subject":{"Name":"Mathematics"},"Teacher":{"Name":"Jan Kowalski"}
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Timetables" ->
+                    LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+                "/gateway/api/2.0/Substitutions" -> {
+                    assertEquals("2026-11-30", request.url.queryParameter("weekStart"))
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"Substitutions":[{"Date":"2026-11-30","LessonNo":1,
+                          "OrgTeacher":{"Name":"Jan Kowalski"},"Teacher":{"Name":"Anna Nowak"},
+                          "Note":"Zastępstwo"}]}""",
+                        "application/json", null, request.url
+                    )
+                }
+                else -> error("Unexpected request: ${request.url}")
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Anna Nowak", lesson.teacher)
+        assertEquals("Jan Kowalski", lesson.originalTeacher)
+        assertEquals("Zastępstwo", lesson.substitutionNote)
+        assertTrue(lesson.substitution)
+    }
+
+    @Test fun acceptsDateKeyedSubstitutionCollections() {
+        val timetable = """{"Timetable":{"2026-11-30":[[{
+          "LessonNo":2,"Subject":{"Name":"Physics"},"Teacher":{"Name":"Jan"}
+        }]]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"2026-11-30":[{"LessonNo":2,"Teacher":{"Name":"Anna"}}]}""",
+                    "application/json", null, request.url
+                )
+            }
+        })
+
+        val lesson = (repository.load("2026-11-30") as LibrusTimetableResult.Success)
+            .week.days.getValue("2026-11-30").single()
+        assertEquals("Anna", lesson.teacher)
+        assertEquals("Jan", lesson.originalTeacher)
+        assertTrue(lesson.substitution)
+    }
+
+    @Test fun retriesTheCalendarFallbackWhenPrimarySubstitutionsAreEmpty() {
+        val requests = mutableListOf<String>()
+        val timetable = """{"Timetable":{"2026-11-30":[]}}"""
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            requests += request.url.encodedPath
+            when (request.url.encodedPath) {
+                "/gateway/api/2.0/Timetables" ->
+                    LibrusAuthenticationHttpResponse(200, timetable, "application/json", null, request.url)
+                "/gateway/api/2.0/Substitutions" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
+                "/gateway/api/2.0/Calendars/Substitutions" ->
+                    LibrusAuthenticationHttpResponse(200, """{"Substitutions":[]}""", "application/json", null, request.url)
+                else -> error("Unexpected request")
+            }
+        })
+
+        assertTrue(repository.load("2026-11-30") is LibrusTimetableResult.Success)
+        assertTrue(requests.contains("/gateway/api/2.0/Calendars/Substitutions"))
+    }
+
+    @Test fun unauthorizedSubstitutionResponseExpiresTheSession() {
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(
+                    200, """{"Timetable":{"2026-11-30":[]}}""", "application/json", null, request.url
+                )
+            } else {
+                LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+            }
+        })
+        assertEquals(LibrusTimetableResult.Unauthorized, repository.load("2026-11-30"))
+    }
+
+    @Test fun unavailableSubstitutionEndpointsDoNotDiscardTheTimetable() {
+        val repository = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
+            if (request.url.encodedPath.endsWith("/Timetables")) {
+                LibrusAuthenticationHttpResponse(
+                    200, """{"Timetable":{"2026-11-30":[]}}""", "application/json", null, request.url
+                )
+            } else {
+                LibrusAuthenticationHttpResponse(503, null, "application/json", null, request.url)
+            }
+        })
+        assertTrue(repository.load("2026-11-30") is LibrusTimetableResult.Success)
     }
 
 }
