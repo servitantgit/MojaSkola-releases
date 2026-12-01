@@ -161,7 +161,7 @@ class LibrusTimetableRepository(
         if (subject.isBlank()) return null
 
         val number = int("LessonNo", "lessonNo", "OrgLessonNo")
-            ?: (this["Lesson"] as? JsonObject)?.get("Number").asInt()
+            ?: (this["Lesson"] as? JsonObject)?.get("Number").asJsonInt()
             ?: period
         val start = time("HourFrom", "OrgHourFrom", "TimeFrom", "start")
         val end = time("HourTo", "OrgHourTo", "TimeTo", "end")
@@ -214,10 +214,7 @@ class LibrusTimetableRepository(
         return originalId != null && currentId != null && originalId != currentId
     }
 
-    private fun JsonElement?.asString(): String? = (this as? JsonPrimitive)?.content
-    private fun JsonElement?.asInt(): Int? = (this as? JsonPrimitive)?.content?.toIntOrNull()
-
-    private fun isJson(value: String?): Boolean =
+        private fun isJson(value: String?): Boolean =
         value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
 
     private data class ResourceMaps(
@@ -246,7 +243,7 @@ class LibrusTimetableRepository(
                     nameKeys.forEach { key ->
                         (ref[key] as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }?.let { return it }
                     }
-                    val id = (ref["Id"] ?: ref["id"]).asString()
+                    val id = (ref["Id"] ?: ref["id"]).asJsonString()
                     if (id != null) return index[id]
                 }
                 else -> Unit
@@ -277,7 +274,7 @@ class LibrusTimetableRepository(
                         else -> emptyList()
                     }
                     objects.forEach { resource ->
-                        val id = (resource["Id"] ?: resource["id"]).asString() ?: return@forEach
+                        val id = (resource["Id"] ?: resource["id"]).asJsonString() ?: return@forEach
                         val name = if ("FirstName" in nameKeys || "LastName" in nameKeys) {
                             listOfNotNull(
                                 (resource["FirstName"] as? JsonPrimitive)?.content,
@@ -307,3 +304,6 @@ class LibrusTimetableRepository(
         private val TIME_PATTERN = Regex("(\\d{1,2}):(\\d{2})")
     }
 }
+
+private fun JsonElement?.asJsonString(): String? = (this as? JsonPrimitive)?.content
+private fun JsonElement?.asJsonInt(): Int? = (this as? JsonPrimitive)?.content?.toIntOrNull()
