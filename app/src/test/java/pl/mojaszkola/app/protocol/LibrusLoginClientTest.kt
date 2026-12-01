@@ -11,40 +11,51 @@ import org.junit.Test
 class LibrusLoginClientTest {
     private val apiUrl = "https://api.librus.pl/OAuth/Authorization?client_id=46".toHttpUrl()
     private val gatewayUrl = "https://synergia.librus.pl/gateway/".toHttpUrl()
+    private val sessionValidationUrl = "https://synergia.librus.pl/gateway/api/2.0/Me".toHttpUrl()
 
     @Test
-    fun followsJsonGoToAndReturnsOnlyAfterBothSessionCookiesMatch() {
+    fun executesFscOAuthSequenceAndReturnsOnlyAfterGatewayCookiesExist() {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
-            if (request.method == "POST") {
-                jar.saveFromResponse(apiUrl, sessionCookies())
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"goTo":"https://synergia.librus.pl/gateway/"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = apiUrl
-                )
-            } else {
-                assertEquals("GET", request.method)
-                assertEquals(gatewayUrl, request.url)
-                assertEquals(0, request.headers.size)
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"status":"ok"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = gatewayUrl
-                )
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" -> {
+                    assertEquals("GET", request.method)
+                    assertEquals("https://portal.librus.pl/", request.header("Referer"))
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                }
+                request.method == "POST" -> {
+                    jar.saveFromResponse(apiUrl, sessionCookies())
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"goTo":"https://synergia.librus.pl/gateway/"}""",
+                        "application/json",
+                        null,
+                        apiUrl
+                    )
+                }
+                request.url == gatewayUrl -> {
+                    assertEquals("GET", request.method)
+                    assertEquals(0, request.headers.size)
+                    LibrusAuthenticationHttpResponse(200, """{"status":"ok"}""", "application/json", null, gatewayUrl)
+                }
+                request.url.encodedPath == "/OAuth/Authorization/2FA" -> {
+                    assertEquals("GET", request.method)
+                    LibrusAuthenticationHttpResponse(200, "2fa complete", "text/html", null, request.url)
+                }
+                request.url.encodedPath == "/OAuth/Authorization/Grant" ->
+                    LibrusAuthenticationHttpResponse(200, "grant", "text/html", null, request.url)
+                else -> throw AssertionError("Unexpected request: ${request.method} ${request.url}")
             }
         }
 
-        val result = client(jar, executor).login("synthetic-user", "synthetic-password")
+        val result = client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
 
-        assertEquals(gatewayUrl, result.gatewayUrl)
-        assertEquals(2, executor.requests.size)
-        assertEquals("POST", executor.requests.first().method)
-        assertEquals("GET", executor.requests.last().method)
+        assertEquals(sessionValidationUrl, result.gatewayUrl)
+        assertEquals(5, executor.requests.size)
+        assertEquals("/loguj/portalRodzina", executor.requests.first().url.encodedPath)
+        assertEquals("POST", executor.requests[1].method)
+        assertEquals("/OAuth/Authorization/2FA", executor.requests[3].url.encodedPath)
+        assertEquals("/OAuth/Authorization/Grant", executor.requests[4].url.encodedPath)
         assertFalse(executor.requests.last().headers.names().any {
             it.equals("Authorization", ignoreCase = true) ||
                 it.equals("Cookie", ignoreCase = true)
@@ -52,102 +63,124 @@ class LibrusLoginClientTest {
     }
 
     @Test
-    fun rejectsLoginWhenRequiredSessionCookiesAreMissing() {
+    fun rejectsLoginWhenRequiredGatewaySessionCookiesAreMissing() {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
-            if (request.method == "POST") {
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"goTo":"https://synergia.librus.pl/gateway/"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = apiUrl
-                )
-            } else {
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"status":"ok"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = gatewayUrl
-                )
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" ->
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                request.method == "POST" ->
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"goTo":"https://synergia.librus.pl/gateway/"}""",
+                        "application/json",
+                        null,
+                        apiUrl
+                    )
+                request.url == gatewayUrl ->
+                    LibrusAuthenticationHttpResponse(200, """{"status":"ok"}""", "application/json", null, gatewayUrl)
+                else -> LibrusAuthenticationHttpResponse(200, "ok", "text/html", null, request.url)
             }
         }
 
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
-            client(jar, executor).login("synthetic-user", "synthetic-password")
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
-        assertEquals(2, executor.requests.size)
+        assertEquals(5, executor.requests.size)
     }
 
     @Test
     fun doesNotAcceptCookiesFromAnEarlierLoginAttempt() {
         val jar = LibrusCookieJar()
         jar.saveFromResponse(apiUrl, sessionCookies())
-        val executor = RecordingExecutor { _ ->
-            LibrusAuthenticationHttpResponse(
-                statusCode = 200,
-                body = null,
-                contentType = null,
-                location = null,
-                finalUrl = gatewayUrl
-            )
+        val executor = RecordingExecutor { request ->
+            LibrusAuthenticationHttpResponse(200, null, null, null, request.url)
         }
 
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
-            client(jar, executor).login("synthetic-user", "synthetic-password")
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
         assertEquals(0, jar.storedCookieCount())
     }
 
     @Test
-    fun surfacesExplicitCredentialRejectionWithoutFollowingDestination() {
+    fun surfacesExplicitCredentialRejectionWithoutContinuingOAuthFlow() {
         val jar = LibrusCookieJar()
-        val executor = RecordingExecutor { _ ->
-            LibrusAuthenticationHttpResponse(
-                statusCode = 200,
-                body = """{"status":"error","errors":[{"message":"Invalid credentials"}]}""",
-                contentType = "application/json",
-                location = "https://synergia.librus.pl/gateway/",
-                finalUrl = apiUrl
-            )
+        val executor = RecordingExecutor { request ->
+            if (request.url.encodedPath == "/loguj/portalRodzina") {
+                LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+            } else {
+                LibrusAuthenticationHttpResponse(
+                    200,
+                    """{"status":"error","errors":[{"message":"Invalid credentials"}]}""",
+                    "application/json",
+                    "https://synergia.librus.pl/gateway/",
+                    apiUrl
+                )
+            }
         }
 
         val error = assertThrows(LibrusLoginRejectedException::class.java) {
-            client(jar, executor).login("synthetic-user", "synthetic-password")
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
 
         assertEquals("Invalid credentials", error.message)
-        assertEquals(1, executor.requests.size)
+        assertEquals(2, executor.requests.size)
     }
 
     @Test
     fun rejectsDestinationLoops() {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
-            if (request.method == "POST") {
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"goTo":"https://synergia.librus.pl/gateway/"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = apiUrl
-                )
-            } else {
-                LibrusAuthenticationHttpResponse(
-                    statusCode = 200,
-                    body = """{"goTo":"$apiUrl"}""",
-                    contentType = "application/json",
-                    location = null,
-                    finalUrl = gatewayUrl
-                )
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" ->
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                request.method == "POST" ->
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"goTo":"https://synergia.librus.pl/gateway/"}""",
+                        "application/json",
+                        null,
+                        apiUrl
+                    )
+                else ->
+                    LibrusAuthenticationHttpResponse(
+                        200,
+                        """{"goTo":"$apiUrl"}""",
+                        "application/json",
+                        null,
+                        gatewayUrl
+                    )
             }
         }
 
         assertThrows(CatalogValidationException::class.java) {
-            client(jar, executor).login("synthetic-user", "synthetic-password")
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
-        assertEquals(2, executor.requests.size)
+        assertEquals(3, executor.requests.size)
+    }
+
+    @Test
+    fun rejectsUnsuccessfulTwoFactorCompletion() {
+        val jar = LibrusCookieJar()
+        val executor = RecordingExecutor { request ->
+            when {
+                request.url.encodedPath == "/loguj/portalRodzina" ->
+                    LibrusAuthenticationHttpResponse(200, "portal", "text/html", null, request.url)
+                request.method == "POST" -> {
+                    jar.saveFromResponse(apiUrl, sessionCookies())
+                    LibrusAuthenticationHttpResponse(200, """{"status":"ok"}""", "application/json", null, apiUrl)
+                }
+                request.url.encodedPath == "/OAuth/Authorization/2FA" ->
+                    LibrusAuthenticationHttpResponse(401, "unauthorized", "text/plain", null, request.url)
+                else -> LibrusAuthenticationHttpResponse(200, "ok", "text/plain", null, request.url)
+            }
+        }
+
+        assertThrows(LibrusSessionNotEstablishedException::class.java) {
+            client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
+        }
+        assertEquals(3, executor.requests.size)
     }
 
     private fun client(
