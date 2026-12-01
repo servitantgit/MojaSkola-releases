@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
+
 - Persist account-scoped Librus session-cookie rotations after each HTTP response so the encrypted snapshot does not remain stuck on the login-time cookies.
 - Load FSC's global `/Subjects`, `/Users`, and `/Classrooms` directories when parsing timetable and substitution IDs.
 - Match timetable resource references using FSC's fallback scan of resource buckets by `Url` type, including classrooms, subjects, and teachers.
