@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Expose per-module cache freshness timestamps in the authenticated dashboard and add a manual Librus refresh action for profile, class, selected timetable week, grades, and homework; preserve last-known-good data on failed module requests.
 - Add an optional grades filter for records added in the current Monday–Sunday calendar week, ending on today.
 - Resolve homework subjects from embedded resources and the `/Subjects` directory, with a conservative timetable teacher-to-subject fallback when a teacher has exactly one subject; this supplies consistent subject names to both the overview and homework screen.
 - Move dashboard navigation to a fixed bottom bar with compact thematic icons and accessibility descriptions.
