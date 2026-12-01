@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -26,7 +27,9 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.mojaszkola.app.protocol.LibrusGrade
@@ -41,6 +44,9 @@ internal fun SchoolDashboardContent(
     grades: List<LibrusGrade>, gradesLoading: Boolean, gradesStatus: String?,
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     profileLoading: Boolean, profileStatus: String?, classStatus: String?,
+    dashboardFreshness: Map<String, Long?>,
+    refreshingAll: Boolean,
+    onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit
@@ -56,6 +62,16 @@ internal fun SchoolDashboardContent(
                 profileStatus?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                 classStatus?.takeIf { it.isNotBlank() }?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                listOf("Розклад" to "timetable", "Оцінки" to "grades", "Завдання" to "homework")
+                    .forEach { (label, key) ->
+                        val updatedAt = dashboardFreshness[key]
+                        val freshnessText = if (updatedAt == null) "ще не оновлювалися" else formatFreshness(updatedAt)
+                        Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                Button(onClick = onRefreshAll, enabled = !refreshingAll) {
+                    Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
                 }
             }
         }
@@ -300,4 +316,16 @@ private fun formatDay(raw: String): String {
     val date = runCatching { LocalDate.parse(raw) }.getOrNull() ?: return raw
     val day = date.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.forLanguageTag("uk"))
     return "$day, ${date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}"
+}
+
+
+private fun formatFreshness(epochMillis: Long): String {
+    val dateTime = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+    val today = LocalDate.now()
+    val dateLabel = when (dateTime.toLocalDate()) {
+        today -> "сьогодні"
+        today.minusDays(1) -> "вчора"
+        else -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+    }
+    return "$dateLabel, ${dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}"
 }
