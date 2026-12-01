@@ -30,14 +30,22 @@ jobs:
       - name: Build and test
         run: ./gradlew assembleDebug testDebugUnitTest
 
-      - name: Name APK with app version
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/mojaszkola-0.1.2-debug.apk
+      - name: Read app version and name APK
+        id: apk
+        shell: bash
+        run: |
+          VERSION_NAME="$(sed -n 's/^[[:space:]]*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts)"
+          test -n "$VERSION_NAME"
+          APK_NAME="mojaszkola-${VERSION_NAME}-debug.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "app/build/outputs/apk/debug/${APK_NAME}"
+          echo "name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: mojaszkola-0.1.2-debug-apk
-          path: app/build/outputs/apk/debug/mojaszkola-0.1.2-debug.apk
+          name: mojaszkola-${{ steps.apk.outputs.version }}-debug-apk
+          path: app/build/outputs/apk/debug/${{ steps.apk.outputs.name }}
           if-no-files-found: error
           retention-days: 14
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3] - 2026-12-01
+
+- Use the supplied open-book, checkmark, and yellow-bookmark artwork as the Android launcher icon.
+- Bump Android `versionName` to `0.1.3` and `versionCode` to `4`.
+- Derive the CI APK filename and artifact name from the Gradle app version instead of hardcoding a release number.
+
 ## [0.1.2] - 2026-12-01
 
 - Fix homework subject inference by building teacher-to-subject mappings from both the current and next timetable weeks, matching FSC and the independent ha-librus-synergia client.

@@ -5,6 +5,7 @@
     <application
         android:name=".MojaSzkolaApplication"
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
         android:label="MojaSzkola"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
