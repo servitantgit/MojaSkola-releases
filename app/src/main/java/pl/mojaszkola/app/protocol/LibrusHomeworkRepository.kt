@@ -1,0 +1,166 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import java.net.URLEncoder
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+data class LibrusHomework(
+    val id: String,
+    val subject: String,
+    val text: String,
+    val date: String,
+    val teacher: String
+)
+
+sealed interface LibrusHomeworkResult {
+    data class Success(val items: List<LibrusHomework>, val sourceCount: Int) : LibrusHomeworkResult
+    data object Unauthorized : LibrusHomeworkResult
+    data object Unavailable : LibrusHomeworkResult
+    data object Unknown : LibrusHomeworkResult
+}
+
+/**
+ * Loads homework assignments only from HomeWorkAssignments. The separate
+ * HomeWorks endpoint is the general agenda and is deliberately not consulted.
+ */
+class LibrusHomeworkRepository(
+    private val requestFactory: ProtocolRequestFactory,
+    private val executor: LibrusAuthenticationExecutor
+) {
+    fun load(): LibrusHomeworkResult {
+        val request = try {
+            requestFactory.create(ENDPOINT_ID)
+        } catch (_: CatalogValidationException) {
+            return LibrusHomeworkResult.Unknown
+        }
+        val response = try {
+            executor.execute(request)
+        } catch (_: IOException) {
+            return LibrusHomeworkResult.Unavailable
+        } catch (_: CatalogValidationException) {
+            return LibrusHomeworkResult.Unknown
+        }
+        return when {
+            response.statusCode == 401 -> LibrusHomeworkResult.Unauthorized
+            response.statusCode == 403 -> LibrusHomeworkResult.Unknown
+            response.statusCode in 500..599 -> LibrusHomeworkResult.Unavailable
+            response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
+            !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
+            else -> parseAssignments(response.body)?.let {
+                LibrusHomeworkResult.Success(it.first, it.second)
+            } ?: LibrusHomeworkResult.Unknown
+        }
+    }
+
+    private fun parseAssignments(body: String?): Pair<List<LibrusHomework>, Int>? {
+        if (body.isNullOrBlank()) return null
+        val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return null
+        val collection = extractCollection(root) ?: return null
+        val resources = (root as? JsonObject)?.get("Resources") as? JsonObject
+        val subjects = resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName)
+        val users = resourceNames(resources, listOf("Users", "users", "Teachers"), ::personName)
+        val parsed = collection.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val topic = item.string("Topic", "topic")
+            val bodyText = item.string("Text", "text", "Content", "content")
+            val text = listOf(topic, bodyText).filter(String::isNotBlank).joinToString(" — ")
+            if (text.isBlank()) return@mapNotNull null
+            val teacherRef = item["Teacher"]
+            val teacherObject = teacherRef as? JsonObject
+            val teacherId = teacherObject?.string("Id")
+            val teacher = resolvePerson(teacherRef, users)
+            val subjectRef = item["Subject"] ?: (item["Lesson"] as? JsonObject)?.get("Subject")
+            val subject = resolveSubject(subjectRef, subjects)
+                .ifBlank { item.string("SubjectName", "subjectName") }
+            val date = item.string("DueDate", "dueDate", "Date", "date").take(10)
+            val id = item.string("Id").takeIf(String::isNotBlank)?.let { "librus-hw-$it" }
+                ?: "librus-hw-" + URLEncoder.encode(
+                    listOf(topic, bodyText, date, teacherId.orEmpty()).joinToString("|"),
+                    Charsets.UTF_8.name()
+                )
+            LibrusHomework(id, subject, text, date, teacher)
+        }
+        return parsed.distinctBy { it.id } to collection.size
+    }
+
+    private fun extractCollection(root: JsonElement): List<JsonElement>? {
+        if (root is JsonArray) return root
+        val obj = root as? JsonObject ?: return null
+        for (source in listOfNotNull(obj, obj["Resources"] as? JsonObject)) {
+            for (key in COLLECTION_KEYS) {
+                when (val value = source[key]) {
+                    is JsonArray -> return value
+                    is JsonObject -> {
+                        val values = value.values.toList()
+                        if (values.isEmpty() || values.all { it is JsonObject }) return values
+                    }
+                    else -> Unit
+                }
+            }
+        }
+        return null
+    }
+
+    private fun resourceNames(
+        resources: JsonObject?,
+        keys: List<String>,
+        name: (JsonObject) -> String
+    ): Map<String, String> {
+        val result = mutableMapOf<String, String>()
+        keys.forEach { key ->
+            val bucket = resources?.get(key)
+            val values = when (bucket) {
+                is JsonArray -> bucket.toList()
+                is JsonObject -> bucket.values.toList()
+                else -> emptyList()
+            }
+            values.forEach { value ->
+                val item = value as? JsonObject ?: return@forEach
+                val id = item.string("Id", "id")
+                val label = name(item)
+                if (id.isNotBlank() && label.isNotBlank()) result[id] = label
+            }
+        }
+        return result
+    }
+
+    private fun resolveSubject(value: JsonElement?, resources: Map<String, String>): String {
+        if (value is JsonPrimitive) return value.content.trim()
+        val obj = value as? JsonObject ?: return ""
+        return subjectName(obj).ifBlank { obj.string("Id").let(resources::get).orEmpty() }
+    }
+
+    private fun resolvePerson(value: JsonElement?, resources: Map<String, String>): String {
+        if (value is JsonPrimitive) return value.content.trim()
+        val obj = value as? JsonObject ?: return ""
+        return personName(obj).ifBlank { obj.string("Id").let(resources::get).orEmpty() }
+    }
+
+    private fun subjectName(item: JsonObject): String =
+        item.string("Name", "name", "Short")
+
+    private fun personName(item: JsonObject): String {
+        val first = item.string("FirstName")
+        val last = item.string("LastName")
+        return listOf(first, last).filter(String::isNotBlank).joinToString(" ")
+            .ifBlank { item.string("Name", "name") }
+    }
+
+    private fun JsonObject.string(vararg names: String): String =
+        names.firstNotNullOfOrNull { name ->
+            (this[name] as? JsonPrimitive)?.takeIf { it.isString || it.content.toLongOrNull() != null }
+                ?.content?.trim()
+        }.orEmpty()
+
+    private fun isJson(value: String?): Boolean =
+        value?.substringBefore(';')?.trim()?.equals("application/json", ignoreCase = true) == true
+
+    companion object {
+        const val ENDPOINT_ID = "homework-assignments"
+        private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")
+    }
+}

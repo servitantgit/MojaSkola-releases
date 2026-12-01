@@ -45,6 +45,8 @@ import pl.mojaszkola.app.protocol.LibrusSessionNotEstablishedException
 import pl.mojaszkola.app.protocol.LibrusProfileResult
 import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusGrade
+import pl.mojaszkola.app.protocol.LibrusHomework
+import pl.mojaszkola.app.protocol.LibrusHomeworkResult
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
@@ -69,6 +71,9 @@ class MainActivity : ComponentActivity() {
                 onLoadGrades = {
                     withContext(Dispatchers.IO) { container.loadLibrusGrades() }
                 },
+                onLoadHomework = {
+                    withContext(Dispatchers.IO) { container.loadLibrusHomework() }
+                },
                 onLoadClass = {
                     withContext(Dispatchers.IO) { container.loadLibrusClass() }
                 },
@@ -91,6 +96,7 @@ private fun MojaSzkolaApp(
     onLogout: suspend () -> Unit,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadGrades: suspend () -> LibrusGradesResult,
+    onLoadHomework: suspend () -> LibrusHomeworkResult,
     onLoadClass: suspend () -> LibrusClassResult,
     onLoadTimetable: suspend (String) -> LibrusTimetableResult,
     onLogin: suspend (String, String) -> Unit
@@ -108,6 +114,9 @@ private fun MojaSzkolaApp(
     var grades by remember { mutableStateOf<List<LibrusGrade>>(emptyList()) }
     var gradesStatus by remember { mutableStateOf<String?>(null) }
     var gradesLoading by remember { mutableStateOf(false) }
+    var homework by remember { mutableStateOf<List<LibrusHomework>>(emptyList()) }
+    var homeworkStatus by remember { mutableStateOf<String?>(null) }
+    var homeworkLoading by remember { mutableStateOf(false) }
     var classStatus by remember { mutableStateOf<String?>(null) }
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
@@ -135,6 +144,14 @@ private fun MojaSzkolaApp(
                             scope.launch { onLogout() }
                         }
                         if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
+                            authenticated = false
+                            scope.launch { onLogout() }
+                        }
+                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
+                            authenticated = false
+                            scope.launch { onLogout() }
+                        }
+                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
                             authenticated = false
                             scope.launch { onLogout() }
                         }
@@ -296,6 +313,18 @@ private fun MojaSzkolaApp(
                         }
                     }
                     Spacer(Modifier.height(20.dp))
+                    Text("Домашні завдання", style = MaterialTheme.typography.titleMedium)
+                    if (homeworkLoading) CircularProgressIndicator()
+                    homeworkStatus?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    homework.forEach { item ->
+                        Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                            val heading = listOf(item.subject, item.date).filter { it.isNotBlank() }.joinToString(" · ")
+                            if (heading.isNotBlank()) Text(heading, style = MaterialTheme.typography.bodyLarge)
+                            Text(item.text, style = MaterialTheme.typography.bodyMedium)
+                            if (item.teacher.isNotBlank()) Text(item.teacher, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Spacer(Modifier.height(20.dp))
                     Button(onClick = {
                         scope.launch {
                             onLogout()
@@ -308,6 +337,8 @@ private fun MojaSzkolaApp(
                             timetableStatus = null
                             grades = emptyList()
                             gradesStatus = null
+                            homework = emptyList()
+                            homeworkStatus = null
                             errorMessage = null
                         }
                     }) { Text("Вийти") }
@@ -482,6 +513,37 @@ private suspend fun loadGrades(
         throw cancelled
     } catch (_: Exception) {
         onStatus("Не вдалося завантажити оцінки Librus.")
+    } finally {
+        onLoading(false)
+    }
+}
+
+private suspend fun loadHomework(
+    onLoadHomework: suspend () -> LibrusHomeworkResult,
+    onLoading: (Boolean) -> Unit,
+    onHomework: (List<LibrusHomework>) -> Unit,
+    onStatus: (String) -> Unit,
+    onUnauthorized: () -> Unit
+) {
+    onLoading(true)
+    try {
+        when (val result = onLoadHomework()) {
+            is LibrusHomeworkResult.Success -> {
+                onHomework(result.items)
+                onStatus(if (result.items.isEmpty()) "Домашніх завдань не знайдено." else "")
+            }
+            LibrusHomeworkResult.Unauthorized -> {
+                onUnauthorized()
+                onHomework(emptyList())
+                onStatus("Сесія Librus завершилася. Потрібно увійти знову.")
+            }
+            LibrusHomeworkResult.Unavailable -> onStatus("Домашні завдання тимчасово недоступні.")
+            LibrusHomeworkResult.Unknown -> onStatus("Не вдалося розпізнати відповідь із домашніми завданнями Librus.")
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        onStatus("Не вдалося завантажити домашні завдання Librus.")
     } finally {
         onLoading(false)
     }

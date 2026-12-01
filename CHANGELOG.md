@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added read-only homework assignment loading from the dedicated `/HomeWorkAssignments` collection, including subject/teacher resource resolution, synthetic tests, and authenticated-screen display. The general `/HomeWorks` agenda is deliberately not treated as homework.
+
 - Added optional Librus grade collections: point and descriptive grades are requested only when enabled by the `Units` flags; free-text and behaviour grades use their catalog-declared collections. Related categories, skills, behaviour labels, and comments are resolved when available. Standard grades remain the required core source; failures in optional sources do not discard a valid standard-grade result.
 - Connected the standard `/Grades` repository to the authenticated app flow. Standard grades load after profile, class and timetable data, display value, subject, category, date, semester, teacher and comment, and report unauthorized sessions without silently retaining stale grades.
 

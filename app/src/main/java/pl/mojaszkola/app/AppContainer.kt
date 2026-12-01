@@ -8,6 +8,8 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusGradesRepository
+import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
+import pl.mojaszkola.app.protocol.LibrusHomeworkResult
 import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusTimetableRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
@@ -91,6 +93,24 @@ class AppContainer(
             LibrusTimetableRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load(weekStart)
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusTimetableResult.Unknown
+        }
+    }
+
+    /** Loads actual homework assignments from the catalog-declared HomeWorkAssignments endpoint. */
+    fun loadLibrusHomework(): LibrusHomeworkResult {
+        val catalog = when (val result = protocolCatalogRepository.refresh()) {
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.NotModified -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Cached -> result.catalog
+            is pl.mojaszkola.app.protocol.CatalogLoadResult.Failed -> return LibrusHomeworkResult.Unavailable
+        }
+        return try {
+            val endpoints = ProtocolEndpointCatalog.from(catalog)
+            val resolver = ProtocolUrlResolver(catalog, endpoints)
+            val factory = ProtocolRequestFactory(endpoints, resolver)
+            LibrusHomeworkRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+        } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
+            LibrusHomeworkResult.Unknown
         }
     }
 
