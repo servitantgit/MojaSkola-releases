@@ -19,6 +19,7 @@ class LibrusHomeworkRepositoryTest {
           "endpoints":[
             {"id":"homework-assignments","method":"GET","baseUrlId":"gateway","path":"/HomeWorkAssignments"},
             {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
+            {"id":"users","method":"GET","baseUrlId":"gateway","path":"/Users"},
             {"id":"homeworks-agenda","method":"GET","baseUrlId":"gateway","path":"/HomeWorks"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -34,11 +35,14 @@ class LibrusHomeworkRepositoryTest {
         contentType: String? = "application/json",
         failure: IOException? = null,
         cache: LibrusHomeworkCache? = null,
-        subjectsBody: String? = """{"Subjects":[]}"""
+        subjectsBody: String? = """{"Subjects":[]}""",
+        usersBody: String? = """{"Users":[]}"""
     ) = LibrusHomeworkRepository(factory, LibrusAuthenticationExecutor { request ->
         failure?.let { throw it }
         if (request.url.encodedPath == "/gateway/api/2.0/Subjects") {
             LibrusAuthenticationHttpResponse(200, subjectsBody, "application/json", null, request.url)
+        } else if (request.url.encodedPath == "/gateway/api/2.0/Users") {
+            LibrusAuthenticationHttpResponse(200, usersBody, "application/json", null, request.url)
         } else {
             assertEquals("/gateway/api/2.0/HomeWorkAssignments", request.url.encodedPath)
             LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
@@ -141,6 +145,22 @@ class LibrusHomeworkRepositoryTest {
 
         assertEquals("Mathematics", result.items[0].subject)
         assertEquals("", result.items[1].subject)
+    }
+
+
+    @Test fun resolvesIdOnlyHomeworkTeacherThroughGlobalUsersDirectory() {
+        val teacherSubjects = mapOf("jan kowalski" to "Mathematics")
+        val result = repository(
+            body = """{"HomeWorkAssignments":[
+                {"Id":61,"Text":"Solve equations","Teacher":{"Id":9}}
+            ]}""",
+            usersBody = """{"Users":[
+                {"Id":9,"FirstName":"Jan","LastName":"Kowalski"}
+            ]}"""
+        ).load(teacherSubjects) as LibrusHomeworkResult.Success
+
+        assertEquals("Jan Kowalski", result.items.single().teacher)
+        assertEquals("Mathematics", result.items.single().subject)
     }
 
     @Test fun acceptsAlternateCollectionAndDoesNotTreatAgendaAsHomework() {
