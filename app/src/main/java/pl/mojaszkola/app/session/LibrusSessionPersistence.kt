@@ -20,6 +20,13 @@ class LibrusSessionPersistence(
         store.save(codec.encode(cookieJar.snapshotCookies()))
     }
 
+    /** Saves refreshed cookies after an authenticated response without treating a partial jar as a session. */
+    fun persistIfEstablishedSession(gatewayUrl: HttpUrl): Boolean {
+        if (!cookieJar.hasRequiredSessionCookies(gatewayUrl)) return false
+        store.save(codec.encode(cookieJar.snapshotCookies()))
+        return true
+    }
+
     /**
      * Restores a complete session atomically. Invalid, expired, corrupt, or
      * incomplete snapshots are discarded rather than partially installed.
