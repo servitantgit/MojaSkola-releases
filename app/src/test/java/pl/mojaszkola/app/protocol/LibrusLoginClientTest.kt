@@ -18,6 +18,9 @@ class LibrusLoginClientTest {
         val jar = LibrusCookieJar()
         val executor = RecordingExecutor { request ->
             when {
+                request.url.host == "api.librus.pl" && request.url.encodedPath == "/" -> {
+                    LibrusAuthenticationHttpResponse(200, "api warm-up", "text/html", null, request.url)
+                }
                 request.url.encodedPath == "/loguj/portalRodzina" -> {
                     assertEquals("GET", request.method)
                     assertEquals("https://portal.librus.pl/", request.header("Referer"))
@@ -51,11 +54,12 @@ class LibrusLoginClientTest {
         val result = client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
 
         assertEquals(sessionValidationUrl, result.gatewayUrl)
-        assertEquals(5, executor.requests.size)
-        assertEquals("/loguj/portalRodzina", executor.requests.first().url.encodedPath)
-        assertEquals("POST", executor.requests[1].method)
-        assertEquals("/OAuth/Authorization/2FA", executor.requests[3].url.encodedPath)
-        assertEquals("/OAuth/Authorization/Grant", executor.requests[4].url.encodedPath)
+        assertEquals(6, executor.requests.size)
+        assertEquals("/", executor.requests.first().url.encodedPath)
+        assertEquals("/loguj/portalRodzina", executor.requests[1].url.encodedPath)
+        assertEquals("POST", executor.requests[2].method)
+        assertEquals("/OAuth/Authorization/2FA", executor.requests[4].url.encodedPath)
+        assertEquals("/OAuth/Authorization/Grant", executor.requests[5].url.encodedPath)
         assertFalse(executor.requests.last().headers.names().any {
             it.equals("Authorization", ignoreCase = true) ||
                 it.equals("Cookie", ignoreCase = true)
@@ -86,7 +90,7 @@ class LibrusLoginClientTest {
         assertThrows(LibrusSessionNotEstablishedException::class.java) {
             client(jar, executor).login("synthetic-user", "synthetic-password", sessionValidationUrl)
         }
-        assertEquals(5, executor.requests.size)
+        assertEquals(6, executor.requests.size)
     }
 
     @Test
@@ -125,7 +129,7 @@ class LibrusLoginClientTest {
         }
 
         assertEquals("Invalid credentials", error.message)
-        assertEquals(2, executor.requests.size)
+        assertEquals(4, executor.requests.size)
     }
 
     @Test
