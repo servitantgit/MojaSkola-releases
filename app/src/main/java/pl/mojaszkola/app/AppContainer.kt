@@ -450,6 +450,49 @@ class AppContainer(
     }
 
 
+    /**
+     * Background refresh validates the saved session and never logs in or requests credentials.
+     * False means a transient failure that WorkManager may retry without clearing saved sessions.
+     */
+    fun refreshAccountDataInBackground(accountId: String, weekStart: String): Boolean {
+        val id = LibrusAccountId.fromValue(accountId)
+        when (accountCoordinator(id).restoreAndValidateSession()) {
+            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> Unit
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown -> return false
+            else -> return true
+        }
+
+        var retry = false
+        when (loadLibrusProfile(accountId)) {
+            is LibrusProfileResult.Success -> Unit
+            LibrusProfileResult.Unavailable -> retry = true
+            LibrusProfileResult.Unauthorized, LibrusProfileResult.Unknown -> return true
+        }
+        when (loadLibrusClass(accountId)) {
+            is LibrusClassResult.Success -> Unit
+            LibrusClassResult.Unavailable -> retry = true
+            LibrusClassResult.Unauthorized, LibrusClassResult.Unknown -> return true
+        }
+        val timetable = loadLibrusTimetable(accountId, weekStart)
+        val teacherSubjects = when (timetable) {
+            is LibrusTimetableResult.Success -> LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
+            LibrusTimetableResult.Unavailable -> { retry = true; emptyMap() }
+            LibrusTimetableResult.Unauthorized, LibrusTimetableResult.Unknown -> return true
+        }
+        when (loadLibrusGrades(accountId)) {
+            is LibrusGradesResult.Success -> Unit
+            LibrusGradesResult.Unavailable -> retry = true
+            LibrusGradesResult.Unauthorized, LibrusGradesResult.Unknown -> return true
+        }
+        when (loadLibrusHomework(accountId, teacherSubjects)) {
+            is LibrusHomeworkResult.Success -> Unit
+            LibrusHomeworkResult.Unavailable -> retry = true
+            LibrusHomeworkResult.Unauthorized, LibrusHomeworkResult.Unknown -> return true
+        }
+        return !retry
+    }
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {
         LibrusAuthenticationCoordinator(
             loadCatalog = protocolCatalogRepository::refresh,
