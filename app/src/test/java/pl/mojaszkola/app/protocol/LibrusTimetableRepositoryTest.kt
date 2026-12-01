@@ -85,4 +85,67 @@ class LibrusTimetableRepositoryTest {
         assertEquals(LibrusTimetableResult.Unknown, repository(body = """{"Timetable":[]}""").load("2026-11-30"))
         assertEquals(LibrusTimetableResult.Unknown, repository(contentType = "text/html").load("2026-11-30"))
     }
+    @Test fun normalizesNestedPeriodsAndResolvesResourceIds() {
+        val result = repository(
+            body = """{
+              "Timetable": {
+                "2026-11-30": [
+                  [],
+                  [{
+                    "Subject":{"Id":10},
+                    "Teacher":{"Id":20},
+                    "Classroom":{"Id":30},
+                    "HourFrom":"8:00:00",
+                    "HourTo":"08:45",
+                    "LessonNo":2
+                  }]
+                ]
+              },
+              "Resources": {
+                "Subjects":[{"Id":10,"Name":"Mathematics"}],
+                "Users":[{"Id":20,"FirstName":"Jan","LastName":"Kowalski"}],
+                "Classrooms":[{"Id":30,"Symbol":"B12"}]
+              }
+            }"""
+        ).load("2026-11-30") as LibrusTimetableResult.Success
+
+        val lesson = result.week.days.getValue("2026-11-30").single()
+        assertEquals(2, lesson.number)
+        assertEquals("Mathematics", lesson.subject)
+        assertEquals("Jan Kowalski", lesson.teacher)
+        assertEquals("B12", lesson.room)
+        assertEquals("08:00", lesson.start)
+        assertEquals("08:45", lesson.end)
+    }
+
+    @Test fun preservesCancellationAndSubstitutionInformation() {
+        val result = repository(
+            body = """{
+              "Timetable": {
+                "2026-11-30": [[{
+                  "Subject":{"Name":"Physics"},
+                  "Teacher":{"Name":"Anna Nowak"},
+                  "OrgTeacher":{"Name":"Jan Kowalski"},
+                  "IsSubstitutionClass":true,
+                  "IsCanceled":false,
+                  "HourFrom":"09:00",
+                  "HourTo":"09:45"
+                }]]
+              }
+            }"""
+        ).load("2026-11-30") as LibrusTimetableResult.Success
+
+        val lesson = result.week.days.getValue("2026-11-30").single()
+        assertTrue(lesson.substitution)
+        assertEquals("Jan Kowalski", lesson.originalTeacher)
+        assertFalse(lesson.cancelled)
+    }
+
+    @Test fun skipsEntriesWithoutAResolvableSubject() {
+        val result = repository(
+            body = """{"Timetable":{"2026-11-30":[[{"Teacher":{"Name":"Jan Kowalski"}}]]}}"""
+        ).load("2026-11-30") as LibrusTimetableResult.Success
+        assertTrue(result.week.days.getValue("2026-11-30").isEmpty())
+    }
+
 }
