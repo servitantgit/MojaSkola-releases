@@ -82,7 +82,9 @@ class LibrusHomeworkRepository(
         val subjects = directorySubjects.toMutableMap().apply {
             putAll(resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName))
         }
-        val users = resourceNames(resources, listOf("Users", "users", "Teachers"), ::personName)
+        val users = loadUserDirectory().toMutableMap().apply {
+            putAll(resourceNames(resources, listOf("Users", "users", "Teachers"), ::personName))
+        }
         val parsed = collection.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
             val topic = item.string("Topic", "topic")
@@ -190,6 +192,45 @@ class LibrusHomeworkRepository(
         return null
     }
 
+
+    /** Loads the same global user directory used by FSC to resolve ID-only teachers. */
+    private fun loadUserDirectory(): Map<String, String> {
+        val request = runCatching { requestFactory.create(USERS_ENDPOINT_ID) }.getOrNull()
+            ?: return emptyMap()
+        val response = runCatching { executor.execute(request) }.getOrNull()
+            ?: return emptyMap()
+        if (response.statusCode !in 200..299 ||
+            !isJson(response.contentType) || response.body.isNullOrBlank()) {
+            return emptyMap()
+        }
+        val root = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
+            ?: return emptyMap()
+        val collection = extractUserCollection(root) ?: return emptyMap()
+        val result = mutableMapOf<String, String>()
+        collection.forEach { value ->
+            val item = value as? JsonObject ?: return@forEach
+            val id = item.string("Id", "id")
+            val name = personName(item)
+            if (id.isNotBlank() && name.isNotBlank()) result[id] = name
+        }
+        return result
+    }
+
+    private fun extractUserCollection(root: JsonElement): List<JsonElement>? {
+        if (root is JsonArray) return root
+        val obj = root as? JsonObject ?: return null
+        for (source in listOfNotNull(obj, obj["Resources"] as? JsonObject)) {
+            for (key in listOf("Users", "users", "Items")) {
+                when (val value = source[key]) {
+                    is JsonArray -> return value
+                    is JsonObject -> return value.values.toList()
+                    else -> Unit
+                }
+            }
+        }
+        return null
+    }
+
     private fun resolveSubject(value: JsonElement?, resources: Map<String, String>): String {
         return when (value) {
             is JsonPrimitive -> {
@@ -206,9 +247,12 @@ class LibrusHomeworkRepository(
     }
 
     private fun resolvePerson(value: JsonElement?, resources: Map<String, String>): String {
-        if (value is JsonPrimitive) return value.content.trim()
+        if (value is JsonPrimitive) {
+            val reference = value.content.trim()
+            return resources[reference] ?: reference.takeIf { it.toLongOrNull() == null }.orEmpty()
+        }
         val obj = value as? JsonObject ?: return ""
-        return personName(obj).ifBlank { obj.string("Id").let(resources::get).orEmpty() }
+        return personName(obj).ifBlank { obj.string("Id", "id").let(resources::get).orEmpty() }
     }
 
     private fun subjectName(item: JsonObject): String =
@@ -256,6 +300,7 @@ class LibrusHomeworkRepository(
 
         const val ENDPOINT_ID = "homework-assignments"
         const val SUBJECTS_ENDPOINT_ID = "subjects"
+        const val USERS_ENDPOINT_ID = "users"
         private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")
     }
 }
