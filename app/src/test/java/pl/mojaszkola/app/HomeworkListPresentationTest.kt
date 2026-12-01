@@ -46,6 +46,22 @@ class HomeworkListPresentationTest {
         assertEquals(listOf("today", "near", "far", "undated"), sections.currentAndFuture.map { it.id })
     }
 
+    @Test fun examsSortByCalendarDateWhenLibrusReturnsPolishDateFormat() {
+        val sections = splitHomeworkItems(
+            listOf(
+                LibrusHomework("january", "Math", "January exam", "12.01.2027", "", kind = "exam"),
+                LibrusHomework("december-late", "Math", "Later December exam", "20.12.2026", "", kind = "exam"),
+                LibrusHomework("december-early", "Math", "Earlier December exam", "05.12.2026", "", kind = "exam")
+            ),
+            LocalDate.parse("2026-12-01"),
+            nearestFirst = true
+        )
+        assertEquals(
+            listOf("december-early", "december-late", "january"),
+            sections.currentAndFuture.map { it.id }
+        )
+    }
+
     @Test fun malformedDatesAreNotSilentlyHidden() {
         val sections = splitHomeworkItems(
             listOf(LibrusHomework("invalid", "Math", "Invalid date", "not-a-date", "")),
