@@ -41,7 +41,29 @@ class LibrusGradesRepositoryTest {
 
     private fun repository(
         handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse
-    ) = LibrusGradesRepository(factory, LibrusAuthenticationExecutor(handler))
+    ): LibrusGradesRepository {
+        var standardResponseBody: String? = null
+        return LibrusGradesRepository(factory, LibrusAuthenticationExecutor { request ->
+            val response = handler(request)
+            if (request.url.encodedPath == "/Grades") {
+                standardResponseBody = response.body
+                response
+            } else if (response.body != null && response.body == standardResponseBody) {
+                val emptyBody = when (request.url.encodedPath) {
+                    "/Units" -> """{"Units":[]}"""
+                    "/PointGrades/Categories", "/TextGrades/Categories" -> """{"Categories":[]}"""
+                    "/DescriptiveGrades/Skills" -> """{"Skills":[]}"""
+                    "/BehaviourGrades/Types" -> """{"Types":[]}"""
+                    "/PointGrades/Comments", "/DescriptiveGrades/Comments", "/BehaviourGrades/Points/Comments" ->
+                        """{"Comments":[]}"""
+                    else -> """{"Grades":[]}"""
+                }
+                LibrusAuthenticationHttpResponse(200, emptyBody, "application/json", null, request.url)
+            } else {
+                response
+            }
+        })
+    }
 
     @Test fun parsesStandardGradesAndResolvesSubjectResources() {
         val result = repository { request ->
