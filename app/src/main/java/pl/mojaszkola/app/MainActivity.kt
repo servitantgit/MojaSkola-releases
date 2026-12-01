@@ -177,6 +177,8 @@ private fun MojaSzkolaApp(
                         authenticated = false
                         scope.launch { onLogout() }
                     }
+                    val refreshedAccountSnapshot = onAccountSnapshot()
+                    accounts = refreshedAccountSnapshot.accounts
                     if (profileAuthorized) {
                         val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
                             authenticated = false
@@ -271,6 +273,8 @@ private fun MojaSzkolaApp(
                                                     authenticated = false
                                                     scope.launch { onLogout() }
                                                 }
+                                                val refreshedAccountSnapshot = onAccountSnapshot()
+                                                accounts = refreshedAccountSnapshot.accounts
                                                 if (profileAuthorized) {
                                                     val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
                                                         authenticated = false
@@ -523,6 +527,8 @@ private fun MojaSzkolaApp(
                                             authenticated = false
                                             scope.launch { onLogout() }
                                         }
+                                        val refreshedAccountSnapshot = onAccountSnapshot()
+                                        accounts = refreshedAccountSnapshot.accounts
                                         if (profileAuthorized) {
                                             val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
                                                 authenticated = false
