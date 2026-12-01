@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Add account-scoped encrypted cache namespaces and stable SHA-256 account identifiers. Raw logins and passwords are not stored in cache metadata. Account management, independent session orchestration, and UI switching remain in progress.
+- Add an account registry model for up to three separate Librus accounts, with active selection and no persistence of raw logins or passwords. Android preference storage, per-account sessions, and UI switching remain in progress.
+- Add account-scoped encrypted cache namespaces and stable SHA-256 account identifiers.
 - Clear all user-specific encrypted cache modules together with the active Librus cookie session on logout.
 - Persist profile, class, timetable, homework, and grade snapshots in the encrypted Room cache with conservative network-failure fallback.
 - Add the Room-backed module cache foundation using a dedicated Android Keystore AES-GCM key.
