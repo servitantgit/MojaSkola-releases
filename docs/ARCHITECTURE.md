@@ -27,7 +27,7 @@ Logical boundaries (not necessarily separate Gradle modules):
 - `data`: repositories, Room persistence, refresh orchestration, and cache status.
 - `app`: Compose UI, navigation, localization, and themes.
 
-The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily provides `ProtocolCatalogRepository` with the app-private file cache. Container creation does not trigger a network request. Call `refresh()` only from a background dispatcher or worker, never from the Android main thread.
+`LibrusAccountId` derives a stable SHA-256 identifier from a normalized Librus login; raw logins are not stored in Room keys or SharedPreferences names. `AccountScopedModuleCache` namespaces each module with an account-derived prefix, so cache reads, writes, deletes, and module clearing are isolated. The full hash can namespace each account's encrypted SharedPreferences session store. This is groundwork only: the current container and Compose flow still use one active cookie jar and do not yet support adding or switching accounts. The `MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily provides `ProtocolCatalogRepository` with the app-private file cache. Container creation does not trigger a network request. Call `refresh()` only from a background dispatcher or worker, never from the Android main thread.
 
 The protocol layer currently converts validated endpoint entries into typed, inert descriptors. It accepts only the built-in GET and POST method enum, validates endpoint identifiers and path forms, and supports only the catalog's constrained `Pages.Next` pagination policy. The parser does not resolve URLs or execute remote instructions.
 
@@ -133,6 +133,8 @@ Do not run frequent automated logins against the upstream service.
 - [x] Read-only homework assignment loading from the catalog-declared HomeWorkAssignments endpoint.
 - [x] Room database and encrypted module-cache storage foundation with dedicated Android Keystore key.
 - [x] Connect validated timetable weeks, homework assignments, grade results, profile, and class metadata to the encrypted cache with network-failure fallback.
+- [x] Account-derived identifiers and account-isolated encrypted cache namespaces with synthetic isolation tests.
+- [ ] Per-account session orchestration, account management UI, and active-child switching.
 - [ ] Offline viewing for remaining modules and cache freshness indicators.
 - [ ] Tests, attendance, calendar, messages and controlled background refresh.
 
@@ -145,3 +147,8 @@ Do not run frequent automated logins against the upstream service.
 ## Homework assignments
 
 `LibrusHomeworkRepository` reads only the catalog-declared `homework-assignments` endpoint (`GET /HomeWorkAssignments`). The general `/HomeWorks` agenda is intentionally excluded because it contains tests, trips, meetings and other events, not just homework. The repository accepts the catalog's documented collection property variants and resource envelope, resolves subject and teacher references from response resources, and normalizes due dates to their date portion. It returns explicit unauthorized, unavailable and unknown outcomes; a valid empty collection is distinct from an unsupported response. Homework assignments are displayed in the authenticated screen and persisted in the encrypted module cache for offline fallback. Tests use synthetic data only.
+
+
+## Multiple Librus accounts
+
+FSC configures separate Librus credentials for each child (up to three), syncs each account independently, and selects the visible child by stable child ID. It does not reuse one cookie session for several children. MojaSzkola follows that account model: each child requires an independent cookie jar, encrypted session snapshot, and cache namespace. The first Android step adds `LibrusAccountId`, derived from the normalized login with SHA-256, and `AccountScopedModuleCache`. The current UI and `AppContainer` remain single-account. Do not describe multi-account support as complete until per-account session creation/restoration, persisted account list, active-account selection, and UI switching are integrated and tested. Do not persist Librus passwords.
