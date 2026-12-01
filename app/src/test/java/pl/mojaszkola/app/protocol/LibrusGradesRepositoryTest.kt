@@ -40,8 +40,12 @@ class LibrusGradesRepositoryTest {
     private val factory = ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
 
     private fun repository(
+        handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse
+    ): LibrusGradesRepository = repository(handler, null)
+
+    private fun repository(
         handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse,
-        cache: LibrusGradesCache? = null
+        cache: LibrusGradesCache?
     ): LibrusGradesRepository {
         val standardResponseBodies = mutableSetOf<String>()
         return LibrusGradesRepository(factory, LibrusAuthenticationExecutor { request ->
