@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Persist account-scoped Librus session-cookie rotations after each HTTP response so the encrypted snapshot does not remain stuck on the login-time cookies.
+- Match timetable resource references using FSC's fallback scan of resource buckets by `Url` type, including classrooms, subjects, and teachers.
 - Fix substitution resolution when the substitution response contains only partial resources by merging timetable and substitution resource indexes and trying alternative fields after unresolved references.
 - Add regression coverage for original/replacement subject, teacher, and classroom resolution with partial resource payloads.
 
