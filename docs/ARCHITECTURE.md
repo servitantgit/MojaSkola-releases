@@ -4,7 +4,7 @@ Status: Android project scaffold, protocol catalog client/validation, bounded en
 
 ## Launcher icon
 
-The launcher uses the open-book mark with a turquoise check and yellow bookmark on a dark-blue background. `mipmap-anydpi/ic_launcher.xml` provides the legacy vector fallback. Android 8.0 and newer use `mipmap-anydpi-v26/ic_launcher.xml` and its round counterpart as adaptive icons, with a monochrome layer for supported themed-icon launchers. The launcher artwork is stored as local vector resources; no remote image or runtime asset dependency is used.
+The launcher uses the open-book mark with a turquoise check and yellow bookmark on a dark-blue background. `mipmap-anydpi/ic_launcher.xml` provides the legacy vector fallback. Android 8.0 and newer use `mipmap-anydpi-v26/ic_launcher.xml` and its round counterpart as adaptive icons, with a monochrome layer for supported themed-icon launchers. The existing local WebP launcher artwork is reused for the legacy icon and adaptive foreground; a local vector drawable supplies the monochrome themed-icon layer. No remote image or runtime asset dependency is used.
 
 ## Product
 

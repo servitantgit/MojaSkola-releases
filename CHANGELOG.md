@@ -2,7 +2,7 @@
 
 ## [0.1.5] - 2026-12-01
 
-- Add the MojaSzkola launcher artwork as a legacy vector icon and Android adaptive icon with a monochrome layer.
+- Reuse the existing MojaSzkola WebP artwork as the legacy launcher image and adaptive-icon foreground, with a monochrome vector layer.
 - Register the adaptive round icon in the Android manifest.
 - Bump Android `versionName` to `0.1.5` and `versionCode` to `6`.
 
