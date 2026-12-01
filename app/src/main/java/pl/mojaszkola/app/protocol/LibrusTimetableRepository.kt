@@ -198,7 +198,7 @@ class LibrusTimetableRepository(
             val differs = (originalTeacher != null && originalTeacher != teacher) ||
                 (originalSubject != null && originalSubject != subject) ||
                 (originalRoom != null && originalRoom != room) || !note.isNullOrBlank()
-            lesson.copy(subject = subject, teacher = teacher, room = room, substitution = differs,
+            lesson.copy(subject = subject, teacher = teacher, room = room, substitution = lesson.substitution || differs,
                 originalSubject = originalSubject?.takeIf { it.isNotBlank() },
                 originalTeacher = originalTeacher?.takeIf { it.isNotBlank() },
                 originalRoom = originalRoom?.takeIf { it.isNotBlank() }, substitutionNote = note)
