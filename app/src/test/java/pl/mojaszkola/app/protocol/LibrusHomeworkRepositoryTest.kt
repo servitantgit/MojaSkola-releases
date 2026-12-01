@@ -148,6 +148,38 @@ class LibrusHomeworkRepositoryTest {
     }
 
 
+    @Test fun teacherSubjectMapCombinesCurrentAndNextWeekWithoutGuessingAmbiguousTeachers() {
+        fun week(start: String, date: String, lessons: List<Pair<String, String>>) =
+            LibrusTimetableWeek(
+                weekStart = start,
+                timetable = JsonObject(emptyMap()),
+                resources = null,
+                days = mapOf(date to lessons.mapIndexed { index, pair ->
+                    LibrusTimetableLesson(
+                        date = date, number = index + 1, subject = pair.first, teacher = pair.second,
+                        room = "", start = "", end = "", cancelled = false, substitution = false,
+                        originalSubject = null, originalTeacher = null, originalRoom = null
+                    )
+                })
+            )
+
+        val current = week("2026-11-30", "2026-12-01", listOf(
+            "Mathematics" to "Jan Kowalski",
+            "History" to "Anna Nowak"
+        ))
+        val next = week("2026-12-07", "2026-12-08", listOf(
+            "Geography" to "Piotr Zielinski",
+            "Chemistry" to "Anna Nowak"
+        ))
+
+        val mapping = LibrusHomeworkRepository.teacherSubjectMap(listOf(current, next))
+
+        assertEquals("Mathematics", mapping["jan kowalski"])
+        assertEquals("Geography", mapping["piotr zielinski"])
+        assertTrue("A teacher with different subjects across two weeks must remain unresolved",
+            "anna nowak" !in mapping)
+    }
+
     @Test fun resolvesIdOnlyHomeworkTeacherThroughGlobalUsersDirectory() {
         val teacherSubjects = mapOf("jan kowalski" to "Mathematics")
         val result = repository(
