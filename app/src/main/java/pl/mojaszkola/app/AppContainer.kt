@@ -448,7 +448,7 @@ class AppContainer(
                 val resolver = ProtocolUrlResolver(catalog, endpoints)
                 val factory = ProtocolAuthenticationRequestFactory(endpoints, resolver)
                 LibrusLoginClient(factory, LibrusAuthenticationTransport(librusCookieJar), librusCookieJar)
-                    .login(login, password)
+                    .login(login, password, factory.create(LibrusSessionValidator.ME_ENDPOINT_ID).url)
             },
             sessionPersistence = librusSessionPersistence,
             validateSession = { catalog ->
