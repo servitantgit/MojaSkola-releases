@@ -151,10 +151,6 @@ private fun MojaSzkolaApp(
                             authenticated = false
                             scope.launch { onLogout() }
                         }
-                        if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
-                            authenticated = false
-                            scope.launch { onLogout() }
-                        }
                     }
                 }
                 SessionRestoreResult.RestoredLocally -> {
@@ -394,6 +390,10 @@ private fun MojaSzkolaApp(
                                                 scope.launch { onLogout() }
                                             }
                                             if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
+                                                authenticated = false
+                                                scope.launch { onLogout() }
+                                            }
+                                            if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
                                                 authenticated = false
                                                 scope.launch { onLogout() }
                                             }
