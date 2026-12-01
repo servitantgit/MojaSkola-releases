@@ -170,3 +170,10 @@ The grades repository resolves subject names from each response's embedded `Reso
 ### Grades added during the current school week
 
 The grades screen offers an optional “Додані цього тижня” filter. Its range starts on Monday and ends on the current date, including Saturday and Sunday. Thus on Tuesday it includes Monday and Tuesday only; on Saturday it includes Monday through Saturday, and on Sunday it includes the full Monday–Sunday period. The filter uses the API's addition timestamp fields (`AddDate`, `AddedDate`, `Created`, or `CreatedAt`) kept separately from the grade's display date. Records without a valid addition date are not included in this filter.
+
+
+## Data freshness and manual refresh
+
+Each encrypted Room module-cache record retains the timestamp of its last successful write. The app exposes this timestamp through the account-scoped cache without decrypting or displaying the payload. The authenticated dashboard shows the last successful cache update time for timetable (the currently selected week), grades, and homework; a missing timestamp is shown as not yet updated. Times are rendered in the device's local time zone.
+
+The dashboard's **Pull from Librus** action requests profile, class metadata, the selected timetable week, grades, and homework sequentially using the currently selected account's existing authenticated session. It does not initiate a new login. A failed module request leaves its last valid cache and currently displayed data intact; other modules continue to refresh unless profile/class authorization indicates that the session is no longer authorized. Cache timestamps are refreshed only when a repository successfully writes validated data. Automatic periodic refresh and its interval setting remain a separate pending feature.
