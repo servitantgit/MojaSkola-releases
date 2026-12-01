@@ -363,12 +363,24 @@ private fun HomeworkContent(
     selectedKind: String
 ) {
     var showPast by remember(selectedKind) { mutableStateOf(false) }
+    var examsNearestFirst by remember(selectedKind) { mutableStateOf(true) }
     val selectedItems = items.filter { it.kind == selectedKind }
-    val sections = splitHomeworkItems(selectedItems, nearestFirst = selectedKind == "exam")
+    val sections = splitHomeworkItems(
+        selectedItems,
+        nearestFirst = selectedKind == "exam" && examsNearestFirst
+    )
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading("Домашні та контрольні")
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (selectedKind == "exam") {
+            OutlinedButton(
+                onClick = { examsNearestFirst = !examsNearestFirst },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (examsNearestFirst) "Сортування: найближчі першими" else "Сортування: найдальші першими")
+            }
+        }
         if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
         if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
