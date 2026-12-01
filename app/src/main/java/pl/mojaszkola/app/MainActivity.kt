@@ -203,6 +203,8 @@ private fun MojaSzkolaApp(
                             onClick = {
                                 val targetWeek = LocalDate.parse(weekStart).minusWeeks(1).toString()
                                 weekStart = targetWeek
+                                timetable = null
+                                timetableStatus = null
                                 scope.launch {
                                     loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
                                         authenticated = false
@@ -210,11 +212,13 @@ private fun MojaSzkolaApp(
                                     }
                                 }
                             }
-                        ) { Text("← Попередній") }
+                        ) { Text("←") }
                         Button(
                             enabled = !timetableLoading && weekStart != currentWeekStart,
                             onClick = {
                                 weekStart = currentWeekStart
+                                timetable = null
+                                timetableStatus = null
                                 scope.launch {
                                     loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
                                         authenticated = false
@@ -235,7 +239,7 @@ private fun MojaSzkolaApp(
                                     }
                                 }
                             }
-                        ) { Text("Наступний →") }
+                        ) { Text("→") }
                     }
                     if (timetableLoading) {
                         CircularProgressIndicator()
