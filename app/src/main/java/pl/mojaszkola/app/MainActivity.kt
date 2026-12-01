@@ -76,13 +76,18 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
                         if (activeId == null) container.logoutLibrus() else container.removeLibrusAccount(activeId)
+                        LibrusAutoRefreshScheduler.schedule(applicationContext, container.librusAccountRegistry.snapshot().activeAccountId)
                     }
                 },
                 onAccountSnapshot = {
                     withContext(Dispatchers.IO) { container.librusAccountRegistry.snapshot() }
                 },
                 onSelectAccount = { accountId ->
-                    withContext(Dispatchers.IO) { container.selectLibrusAccount(accountId) }
+                    withContext(Dispatchers.IO) {
+                        container.selectLibrusAccount(accountId).also {
+                            LibrusAutoRefreshScheduler.schedule(applicationContext, accountId)
+                        }
+                    }
                 },
                 onLoadProfile = {
                     withContext(Dispatchers.IO) {
@@ -122,12 +127,24 @@ class MainActivity : ComponentActivity() {
                 },
                 onDashboardFreshness = { weekStart ->
                     withContext(Dispatchers.IO) {
-                        container.dashboardFreshness(container.librusAccountRegistry.snapshot().activeAccountId, weekStart)
+                        val activeId = container.librusAccountRegistry.snapshot().activeAccountId
+                        LibrusAutoRefreshScheduler.schedule(applicationContext, activeId)
+                        container.dashboardFreshness(activeId, weekStart)
+                    }
+                },
+                initialAutoRefreshHours = LibrusAutoRefreshScheduler.intervalHours(applicationContext),
+                onSetAutoRefreshHours = { hours ->
+                    withContext(Dispatchers.IO) {
+                        LibrusAutoRefreshScheduler.setIntervalHours(
+                            applicationContext, hours, container.librusAccountRegistry.snapshot().activeAccountId
+                        )
                     }
                 },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
-                        container.loginLibrusAccount(login, password)
+                        container.loginLibrusAccount(login, password).also {
+                            LibrusAutoRefreshScheduler.schedule(applicationContext, it)
+                        }
                     }
                 }
             )
@@ -147,6 +164,8 @@ private fun MojaSzkolaApp(
     onLoadClass: suspend () -> LibrusClassResult,
     onLoadTimetable: suspend (String) -> LibrusTimetableResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
+    initialAutoRefreshHours: Int,
+    onSetAutoRefreshHours: suspend (Int) -> Unit,
     onLogin: suspend (String, String) -> Unit
 ) {
     var login by remember { mutableStateOf("") }
@@ -181,6 +200,7 @@ private fun MojaSzkolaApp(
     var timetableStatus by remember { mutableStateOf<String?>(null) }
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
+    var autoRefreshHours by remember { mutableIntStateOf(initialAutoRefreshHours) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -355,6 +375,11 @@ private fun MojaSzkolaApp(
                         classStatus = classStatus,
                         dashboardFreshness = dashboardFreshness,
                         refreshingAll = refreshingAll,
+                        autoRefreshHours = autoRefreshHours,
+                        onAutoRefreshHoursChange = { hours ->
+                            autoRefreshHours = hours
+                            scope.launch { onSetAutoRefreshHours(hours) }
+                        },
                         onRefreshAll = {
                             if (!refreshingAll) scope.launch {
                                 refreshingAll = true
