@@ -41,6 +41,15 @@ class EncryptedModuleCacheTest {
         assertEquals(payload, cache.read("grades", "current"))
     }
 
+    @Test fun exposesTimestampOnlyForExistingSuccessfulCacheRecord() {
+        val storage = FakeStorage()
+        val cache = EncryptedModuleCache(storage, TestCipher()) { 9876L }
+
+        assertNull(cache.updatedAt("grades", "current"))
+        cache.save("grades", "current", "payload")
+        assertEquals(9876L, cache.updatedAt("grades", "current"))
+    }
+
     @Test fun corruptRecordIsDeletedAndReportedAsCacheMiss() {
         val storage = FakeStorage()
         storage.write(ModuleCacheRecord("grades", "current", "not-base64", 1L))
