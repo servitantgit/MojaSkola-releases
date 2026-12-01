@@ -301,6 +301,15 @@ class AppContainer(
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
 
+    /** Persists any rotated session cookies after successful or redirect responses. */
+    private fun accountTransport(accountId: LibrusAccountId, factory: ProtocolRequestFactory): LibrusAuthenticationTransport {
+        val runtime = accountRuntime(accountId)
+        val gatewayUrl = runCatching { factory.create(LibrusSessionValidator.ME_ENDPOINT_ID).url }.getOrNull()
+        return LibrusAuthenticationTransport(runtime.cookieJar, onResponse = {
+            gatewayUrl?.let { url -> runCatching { runtime.persistence.persistIfEstablishedSession(url) } }
+        })
+    }
+
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
     private fun accountCoordinator(accountId: LibrusAccountId): LibrusAuthenticationCoordinator =
         accountCoordinators.computeIfAbsent(accountId) { id ->
@@ -311,7 +320,7 @@ class AppContainer(
                     val endpoints = ProtocolEndpointCatalog.from(catalog)
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val factory = ProtocolAuthenticationRequestFactory(endpoints, resolver)
-                    LibrusLoginClient(factory, LibrusAuthenticationTransport(runtime.cookieJar), runtime.cookieJar)
+                    LibrusLoginClient(factory, accountTransport(id, ProtocolRequestFactory(endpoints, resolver)), runtime.cookieJar)
                         .login(login, password, ProtocolRequestFactory(endpoints, resolver).create(LibrusSessionValidator.ME_ENDPOINT_ID).url)
                 },
                 sessionPersistence = runtime.persistence,
@@ -319,7 +328,7 @@ class AppContainer(
                     val endpoints = ProtocolEndpointCatalog.from(catalog)
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val factory = ProtocolRequestFactory(endpoints, resolver)
-                    LibrusSessionValidator(factory, LibrusAuthenticationTransport(runtime.cookieJar)).validate()
+                    LibrusSessionValidator(factory, accountTransport(id, factory)).validate()
                 }
             )
         }
@@ -390,7 +399,7 @@ class AppContainer(
             }
             override fun write(profile: LibrusProfile) { cache.save("profile", "current", Json.encodeToString(profile)) }
         }
-        return LibrusProfileRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), profileCache).load()
+        return LibrusProfileRepository(pair.second, accountTransport(id, pair.second), profileCache).load()
     }
 
     fun loadLibrusClass(accountId: String): LibrusClassResult {
@@ -404,7 +413,7 @@ class AppContainer(
             }
             override fun write(metadata: LibrusClassMetadata) { cache.save("class", "current", Json.encodeToString(metadata)) }
         }
-        return LibrusClassRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), classCache).load()
+        return LibrusClassRepository(pair.second, accountTransport(id, pair.second), classCache).load()
     }
 
     fun loadLibrusGrades(accountId: String): LibrusGradesResult {
@@ -418,7 +427,7 @@ class AppContainer(
             }
             override fun write(snapshot: LibrusGradesCacheSnapshot) { cache.save("grades", "current", Json.encodeToString(snapshot)) }
         }
-        return LibrusGradesRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), gradesCache).load()
+        return LibrusGradesRepository(pair.second, accountTransport(id, pair.second), gradesCache).load()
     }
 
     fun loadLibrusHomework(accountId: String, teacherSubjects: Map<String, String> = emptyMap()): LibrusHomeworkResult {
@@ -432,7 +441,7 @@ class AppContainer(
             }
             override fun write(items: List<pl.mojaszkola.app.protocol.LibrusHomework>) { cache.save("homework", "current", Json.encodeToString(items)) }
         }
-        return LibrusHomeworkRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), homeworkCache).load(teacherSubjects)
+        return LibrusHomeworkRepository(pair.second, accountTransport(id, pair.second), homeworkCache).load(teacherSubjects)
     }
 
     fun loadLibrusTimetable(accountId: String, weekStart: String): LibrusTimetableResult {
@@ -446,7 +455,7 @@ class AppContainer(
             }
             override fun write(week: LibrusTimetableWeek) { cache.save("timetable", week.weekStart, Json.encodeToString(week)) }
         }
-        return LibrusTimetableRepository(pair.second, LibrusAuthenticationTransport(accountRuntime(id).cookieJar), timetableCache).load(weekStart)
+        return LibrusTimetableRepository(pair.second, accountTransport(id, pair.second), timetableCache).load(weekStart)
     }
 
 
