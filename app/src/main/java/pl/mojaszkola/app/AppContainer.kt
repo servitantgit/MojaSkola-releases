@@ -16,6 +16,8 @@ import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
 import pl.mojaszkola.app.protocol.LibrusClassResult
 import pl.mojaszkola.app.protocol.LibrusGradesRepository
+import pl.mojaszkola.app.protocol.LibrusGradesCache
+import pl.mojaszkola.app.protocol.LibrusGradesCacheSnapshot
 import pl.mojaszkola.app.protocol.LibrusHomeworkCache
 import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
@@ -167,7 +169,24 @@ class AppContainer(
         }
     }
 
-    /** Loads standard grades with the same app-scoped authenticated cookie jar. */
+    private val librusGradesCache: LibrusGradesCache by lazy {
+        object : LibrusGradesCache {
+            override fun read(): LibrusGradesCacheSnapshot? {
+                val payload = moduleCache.read("grades", "current") ?: return null
+                return runCatching { Json.decodeFromString<LibrusGradesCacheSnapshot>(payload) }
+                    .getOrElse {
+                        moduleCache.delete("grades", "current")
+                        null
+                    }
+            }
+
+            override fun write(snapshot: LibrusGradesCacheSnapshot) {
+                moduleCache.save("grades", "current", Json.encodeToString(snapshot))
+            }
+        }
+    }
+
+    /** Loads standard and enabled optional grades with encrypted offline fallback. */
     fun loadLibrusGrades(): LibrusGradesResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
             is pl.mojaszkola.app.protocol.CatalogLoadResult.Updated -> result.catalog
@@ -179,7 +198,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusGradesRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load()
+            LibrusGradesRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusGradesCache).load()
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusGradesResult.Unknown
         }

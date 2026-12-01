@@ -19,7 +19,9 @@ Related catalog-declared endpoints are used to resolve point categories and comm
 - Point and descriptive sources are skipped when the corresponding `Units` flag is absent or false.
 - A failed optional source or lookup does not erase successfully parsed grades from other sources.
 - Unknown payload shapes are not treated as successful empty collections.
-- Grade responses are currently held in memory and are not persisted.
+- Successfully parsed standard and available optional grades are stored in the encrypted Room cache.
+- A matching cached grade snapshot is used only for network I/O failures and HTTP 5xx from the required standard collection.
+- HTTP 401, HTTP 403, malformed JSON, unknown collection shapes, and other invalid responses are not hidden by cached grades.
 
 ## Verification limits
 

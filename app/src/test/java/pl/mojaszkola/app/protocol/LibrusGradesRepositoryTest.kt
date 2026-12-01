@@ -40,7 +40,8 @@ class LibrusGradesRepositoryTest {
     private val factory = ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
 
     private fun repository(
-        handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse
+        handler: (okhttp3.Request) -> LibrusAuthenticationHttpResponse,
+        cache: LibrusGradesCache? = null
     ): LibrusGradesRepository {
         val standardResponseBodies = mutableSetOf<String>()
         return LibrusGradesRepository(factory, LibrusAuthenticationExecutor { request ->
@@ -63,7 +64,7 @@ class LibrusGradesRepositoryTest {
             } else {
                 response
             }
-        })
+        }, cache)
     }
 
     @Test fun parsesStandardGradesAndResolvesSubjectResources() {
@@ -187,6 +188,55 @@ class LibrusGradesRepositoryTest {
         assertTrue(result is LibrusGradesResult.Success)
         assertTrue(!requested.contains("/PointGrades"))
         assertTrue(!requested.contains("/DescriptiveGrades"))
+    }
+
+
+    @Test fun persistsSuccessfulGradesAndUsesCacheOnlyForNetworkFailuresOrServerErrors() {
+        var stored: LibrusGradesCacheSnapshot? = null
+        val cache = object : LibrusGradesCache {
+            override fun read(): LibrusGradesCacheSnapshot? = stored
+            override fun write(snapshot: LibrusGradesCacheSnapshot) { stored = snapshot }
+        }
+        val fresh = repository({ request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[{"Id":77,"Grade":"6","SubjectName":"Mathematics"}]}"""
+                "/Units" -> """{"Units":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }, cache).load() as LibrusGradesResult.Success
+
+        assertEquals(1, stored?.grades?.size)
+        assertEquals(fresh.grades, stored?.grades)
+        val offline = LibrusGradesRepository(factory, LibrusAuthenticationExecutor {
+            throw IOException("offline")
+        }, cache).load() as LibrusGradesResult.Success
+        assertEquals(fresh.grades, offline.grades)
+
+        val serverFallback = repository({ request ->
+            LibrusAuthenticationHttpResponse(503, null, "application/json", null, request.url)
+        }, cache).load() as LibrusGradesResult.Success
+        assertEquals(fresh.grades, serverFallback.grades)
+    }
+
+    @Test fun cacheNeverMasksUnauthorizedOrInvalidGradeResponses() {
+        val cache = object : LibrusGradesCache {
+            override fun read() = LibrusGradesCacheSnapshot(
+                listOf(LibrusGrade("cached", "5", "Math", "", "", "", "", "")), 1
+            )
+            override fun write(snapshot: LibrusGradesCacheSnapshot) = Unit
+        }
+        assertEquals(LibrusGradesResult.Unauthorized, repository({ request ->
+            LibrusAuthenticationHttpResponse(401, null, "application/json", null, request.url)
+        }, cache).load())
+        assertEquals(LibrusGradesResult.Unknown, repository({ request ->
+            LibrusAuthenticationHttpResponse(200, """{"Unexpected":[]}""", "application/json", null, request.url)
+        }, cache).load())
+        assertEquals(LibrusGradesResult.Unknown, repository({ request ->
+            LibrusAuthenticationHttpResponse(403, null, "application/json", null, request.url)
+        }, cache).load())
     }
 
     @Test fun rejectsUnknownPayloadAndNonJsonContent() {

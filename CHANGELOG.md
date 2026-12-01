@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Persist complete grade results in the encrypted Room cache and use the matching snapshot for network I/O failures and HTTP 5xx. HTTP 401 and invalid responses are never masked by cached grades.
 - Persist validated timetable weeks and homework assignments in the encrypted Room cache. Cached data is used for network I/O failures and HTTP 5xx only; HTTP 401 and invalid responses are never masked.
 - Added the Room-backed module cache foundation. Cache payloads are encrypted with a dedicated Android Keystore AES-GCM key before database writes; corrupt records are discarded.
 

@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.protocol
 
 import java.io.IOException
+import kotlinx.serialization.Serializable
 import okhttp3.HttpUrl
 import okhttp3.Request
 import kotlinx.serialization.json.Json
@@ -10,11 +11,23 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@Serializable
 data class LibrusGrade(
     val id: String, val value: String, val subject: String, val category: String,
     val date: String, val semester: String, val teacher: String, val comment: String,
     val sourceType: String = "standard"
 )
+
+@Serializable
+data class LibrusGradesCacheSnapshot(
+    val grades: List<LibrusGrade>,
+    val pageCount: Int
+)
+
+interface LibrusGradesCache {
+    fun read(): LibrusGradesCacheSnapshot?
+    fun write(snapshot: LibrusGradesCacheSnapshot)
+}
 
 sealed interface LibrusGradesResult {
     data class Success(val grades: List<LibrusGrade>, val pageCount: Int) : LibrusGradesResult
@@ -26,7 +39,8 @@ sealed interface LibrusGradesResult {
 /** Loads standard grades and follows only bounded, same-origin Pages.Next links. */
 class LibrusGradesRepository(
     private val requestFactory: ProtocolRequestFactory,
-    private val executor: LibrusAuthenticationExecutor
+    private val executor: LibrusAuthenticationExecutor,
+    private val cache: LibrusGradesCache? = null
 ) {
     fun load(): LibrusGradesResult {
         val endpoint = requestFactory.endpoint(ENDPOINT_ID) ?: return LibrusGradesResult.Unknown
@@ -46,12 +60,12 @@ class LibrusGradesRepository(
                 return LibrusGradesResult.Unknown
             }
             val response = try { executor.execute(current) }
-            catch (_: IOException) { return LibrusGradesResult.Unavailable }
+            catch (_: IOException) { return cachedOrUnavailable() }
             catch (_: CatalogValidationException) { return LibrusGradesResult.Unknown }
             when {
                 response.statusCode == 401 -> return LibrusGradesResult.Unauthorized
                 response.statusCode == 403 -> return LibrusGradesResult.Unknown
-                response.statusCode in 500..599 -> return LibrusGradesResult.Unavailable
+                response.statusCode in 500..599 -> return cachedOrUnavailable()
                 response.statusCode !in 200..299 -> return LibrusGradesResult.Unknown
                 response.contentType?.substringBefore(';')?.trim()
                     ?.equals("application/json", true) != true -> return LibrusGradesResult.Unknown
@@ -67,7 +81,11 @@ class LibrusGradesRepository(
             val next = nextPageUrl(root)
             if (next == null) {
                 val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames) }
-                return loadAdditionalSources(standard, pages)
+                val result = loadAdditionalSources(standard, pages)
+                if (result is LibrusGradesResult.Success) {
+                    runCatching { cache?.write(LibrusGradesCacheSnapshot(result.grades, result.pageCount)) }
+                }
+                return result
             }
             val nextUrl = url.resolve(next) ?: return LibrusGradesResult.Unknown
             if (!isTrustedCollectionUrl(origin, nextUrl)) return LibrusGradesResult.Unknown
@@ -76,6 +94,12 @@ class LibrusGradesRepository(
         return LibrusGradesResult.Unknown
     }
 
+
+    private fun cachedOrUnavailable(): LibrusGradesResult {
+        val snapshot = runCatching { cache?.read() }.getOrNull()
+            ?: return LibrusGradesResult.Unavailable
+        return LibrusGradesResult.Success(snapshot.grades, snapshot.pageCount)
+    }
 
     /**
      * Loads the optional grade collections implemented by FSC. Point and
