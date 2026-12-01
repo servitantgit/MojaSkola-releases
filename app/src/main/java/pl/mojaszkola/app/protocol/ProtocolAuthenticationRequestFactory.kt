@@ -13,6 +13,12 @@ class ProtocolAuthenticationRequestFactory(
     private val endpoints: ProtocolEndpointCatalog,
     private val urlResolver: ProtocolUrlResolver
 ) {
+    fun createApiWarmupRequest(): Request =
+        Request.Builder()
+            .url(API_ROOT_URL)
+            .get()
+            .build()
+
     fun createPortalWarmupRequest(): Request =
         Request.Builder()
             .url("$PORTAL_RODZINA_URL?v=${System.currentTimeMillis() / 1000}")
@@ -78,6 +84,7 @@ class ProtocolAuthenticationRequestFactory(
         const val OAUTH_LOGIN_URL = "https://api.librus.pl/OAuth/Authorization?client_id=46"
         const val OAUTH_TWO_FACTOR_URL = "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46"
         const val OAUTH_GRANT_URL = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
+        const val API_ROOT_URL = "https://api.librus.pl/"
         const val PORTAL_RODZINA_URL = "https://synergia.librus.pl/loguj/portalRodzina"
         const val PORTAL_REFERER = "https://portal.librus.pl/"
     }
