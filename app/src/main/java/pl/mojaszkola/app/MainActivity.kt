@@ -273,27 +273,22 @@ private fun MojaSzkolaApp(
                                                 accounts = refreshed.accounts
                                                 activeAccountId = refreshed.activeAccountId
                                                 val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
-                                                    authenticated = false
-                                                    scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                 }
                                                 val refreshedAccountSnapshot = onAccountSnapshot()
                                                 accounts = refreshedAccountSnapshot.accounts
                                                 if (profileAuthorized) {
                                                     val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
-                                                        authenticated = false
-                                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                     if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                                        authenticated = false
-                                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                     if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
-                                                        authenticated = false
-                                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                     if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
-                                                        authenticated = false
-                                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                                     }
                                                 }
                                             }
@@ -355,8 +350,7 @@ private fun MojaSzkolaApp(
                                 timetableStatus = null
                                 scope.launch {
                                     loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        authenticated = false
-                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                     }
                                 }
                             }
@@ -369,8 +363,7 @@ private fun MojaSzkolaApp(
                                 timetableStatus = null
                                 scope.launch {
                                     loadTimetable(onLoadTimetable, currentWeekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        authenticated = false
-                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                     }
                                 }
                             }
@@ -382,8 +375,7 @@ private fun MojaSzkolaApp(
                                 weekStart = targetWeek
                                 scope.launch {
                                     loadTimetable(onLoadTimetable, targetWeek, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        authenticated = false
-                                        scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                     }
                                 }
                             }
@@ -527,27 +519,22 @@ private fun MojaSzkolaApp(
                                         authenticated = true
                                         password = ""
                                         val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
-                                            authenticated = false
-                                            scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                         }
                                         val refreshedAccountSnapshot = onAccountSnapshot()
                                         accounts = refreshedAccountSnapshot.accounts
                                         if (profileAuthorized) {
                                             val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
-                                                authenticated = false
-                                                scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                             if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                                authenticated = false
-                                                scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                             if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
-                                                authenticated = false
-                                                scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                             if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
-                                                authenticated = false
-                                                scope.launch { onLogout() }
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
                                             }
                                         }
                                     } catch (cancelled: CancellationException) {
