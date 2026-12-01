@@ -4,15 +4,22 @@ import okhttp3.FormBody
 import okhttp3.Request
 
 /**
- * Builds the one explicitly modeled Librus password-login request.
+ * Builds the explicitly modeled Librus Synergia OAuth sequence.
  *
- * Credentials are placed only in the form body. This factory does not execute
- * the request, persist credentials, or attach cookies.
+ * The portal warm-up, credential POST, 2FA completion and optional grant
+ * request mirror the working FSC/librus-apix flow. This factory performs no I/O.
  */
 class ProtocolAuthenticationRequestFactory(
     private val endpoints: ProtocolEndpointCatalog,
     private val urlResolver: ProtocolUrlResolver
 ) {
+    fun createPortalWarmupRequest(): Request =
+        Request.Builder()
+            .url("$PORTAL_RODZINA_URL?v=${System.currentTimeMillis() / 1000}")
+            .header("Referer", PORTAL_REFERER)
+            .get()
+            .build()
+
     fun createLoginRequest(login: String, password: String): Request {
         if (login.isBlank() || password.isEmpty()) {
             throw CatalogValidationException("Login and password must not be empty")
@@ -48,11 +55,30 @@ class ProtocolAuthenticationRequestFactory(
             .build()
     }
 
+    fun createTwoFactorCompletionRequest(): Request =
+        Request.Builder()
+            .url(OAUTH_TWO_FACTOR_URL)
+            .header("Referer", OAUTH_LOGIN_URL)
+            .get()
+            .build()
+
+    fun createGrantRequest(): Request =
+        Request.Builder()
+            .url(OAUTH_GRANT_URL)
+            .header("Referer", OAUTH_TWO_FACTOR_URL)
+            .get()
+            .build()
+
     private companion object {
         const val LOGIN_ENDPOINT_ID = "oauth-login"
         const val LOGIN_HOST = "api.librus.pl"
         const val LOGIN_PATH = "/OAuth/Authorization"
         const val CLIENT_ID_PARAMETER = "client_id"
         const val CLIENT_ID = "46"
+        const val OAUTH_LOGIN_URL = "https://api.librus.pl/OAuth/Authorization?client_id=46"
+        const val OAUTH_TWO_FACTOR_URL = "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46"
+        const val OAUTH_GRANT_URL = "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
+        const val PORTAL_RODZINA_URL = "https://synergia.librus.pl/loguj/portalRodzina"
+        const val PORTAL_REFERER = "https://portal.librus.pl/"
     }
 }
