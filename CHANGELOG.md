@@ -5,6 +5,7 @@
 - Introduce the signed Android release build configuration and GitHub Release Candidate publishing workflow.
 - Move CI validation from debug to the release variant.
 - Bump Android `versionName` to `0.1.7-rc.1` and `versionCode` to `8`.
+- Sort tests and exams by nearest upcoming date first; keep homework ordering unchanged.
 
 ## [0.1.6] - 2026-12-01
 
