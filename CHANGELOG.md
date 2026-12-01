@@ -1,7 +1,10 @@
 # Changelog
 
 ## Unreleased
-- Persist the three-account registry locally without raw logins or passwords, and add an account session factory with independent cookie jars, preferences files, and AES-GCM ciphertext bound to each account ID. Login/repository routing and UI switching remain in progress.
+- Add multi-account login and session restoration for up to three independent Librus accounts, with a Compose account selector and add-child flow.
+- Route profile, class, timetable, grades, and homework requests through the selected account's isolated cookie jar and encrypted cache namespace.
+- Remove one account independently, clearing only its encrypted session and user-specific cache; retain the other accounts.
+- Persist account display labels after a successful profile response while storing no raw login or password in the account registry.
 - Add account-scoped encrypted cache namespaces and stable SHA-256 account identifiers.
 - Clear all user-specific encrypted cache modules together with the active Librus cookie session on logout.
 - Persist profile, class, timetable, homework, and grade snapshots in the encrypted Room cache with conservative network-failure fallback.

@@ -4,9 +4,11 @@ An independent Android school companion. The first release is focused on a relia
 
 ## Project status
 
-The Android app connects directly to Librus using a validated declarative protocol catalog. OAuth login, redirect-aware transport, cookie handling, encrypted session persistence, startup session validation, profile and class metadata, timetable with substitution enrichment, standard and optional grades, and homework assignments are implemented. An encrypted Room cache persists timetable, homework, grades, profile, and class data with fallback on network failures and HTTP 5xx. Logout clears the active session and its user-specific cache.
+The Android app connects directly to Librus using a validated declarative protocol catalog. OAuth login, redirect-aware transport, cookie handling, encrypted session persistence, startup session validation, profile and class metadata, timetable with substitution enrichment, standard and optional grades, and homework assignments are implemented. An encrypted Room cache persists timetable, homework, grades, profile, and class data with fallback on network failures and HTTP 5xx.
 
-Multi-account groundwork now includes stable non-reversible account identifiers, account-isolated encrypted cache namespaces, a locally persisted registry for up to three accounts, and a factory for separate cookie jars and account-bound encrypted session stores. Login/restore, repository routing, logout, and the Compose account switcher are not yet routed through the selected account runtime. Real-account end-to-end verification remains pending.
+The app now supports up to three independent Librus accounts. Each account has its own cookie jar, encrypted session snapshot, and encrypted cache namespace. The account list and active selection are stored locally without raw logins or passwords. Users can add another account and switch between saved accounts. Removing an account clears only that account's session and cached data. Existing single-account sessions remain available through a compatibility fallback.
+
+Multi-account behavior is covered by synthetic registry/cache tests and Android CI. Verification against multiple real Librus accounts is still pending.
 
 ## Build
 
