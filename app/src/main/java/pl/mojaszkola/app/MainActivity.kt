@@ -302,7 +302,7 @@ private fun MojaSzkolaApp(
                             }
                         ) {
                             Text((if (account.accountId == activeAccountId) "✓ " else "") +
-                                account.displayName.ifBlank { "Обліковий запис \${index + 1}" })
+                                account.displayName.ifBlank { "Обліковий запис ${index + 1}" })
                         }
                     }
                     if (accounts.size < 3) {
