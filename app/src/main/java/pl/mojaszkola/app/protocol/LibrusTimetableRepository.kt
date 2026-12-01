@@ -445,11 +445,39 @@ class LibrusTimetableRepository(
         companion object {
             fun from(resources: JsonObject?): ResourceMaps {
                 if (resources == null) return ResourceMaps(emptyMap(), emptyMap(), emptyMap())
-                return ResourceMaps(
-                    subjects = index(resources["Subjects"] ?: resources["subjects"], "Name", "name", "Short"),
-                    users = index(resources["Users"] ?: resources["users"] ?: resources["Teachers"], "FirstName", "LastName", "Name", "name"),
-                    classrooms = index(resources["Classrooms"] ?: resources["classrooms"], "Name", "name", "Symbol", "symbol", "Number")
-                )
+                val subjects = index(resources["Subjects"] ?: resources["subjects"], "Name", "name", "Short").toMutableMap()
+                val users = index(resources["Users"] ?: resources["users"] ?: resources["Teachers"], "FirstName", "LastName", "Name", "name").toMutableMap()
+                val classrooms = index(resources["Classrooms"] ?: resources["classrooms"], "Name", "name", "Symbol", "symbol", "Number").toMutableMap()
+
+                // FSC fallback: some Librus payloads put typed resources in otherwise
+                // unrelated buckets and identify them through the resource Url.
+                resources.forEach { (bucketName, bucket) ->
+                    val items = when (bucket) {
+                        is JsonArray -> bucket.toList()
+                        is JsonObject -> bucket.values.toList()
+                        else -> emptyList()
+                    }
+                    items.forEach { item ->
+                        val objects = when (item) {
+                            is JsonObject -> listOf(item) + item.values.filterIsInstance<JsonObject>()
+                            else -> emptyList()
+                        }
+                        objects.forEach resourceLoop@{ resource ->
+                            val id = (resource["Id"] ?: resource["id"]).asJsonString() ?: return@resourceLoop
+                            val url = resource["Url"].asJsonString().orEmpty()
+                            val type = "$bucketName $url"
+                            when {
+                                type.contains("Classroom", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "Name", "name", "Symbol", "symbol", "Number")[id]?.let { classrooms[id] = it }
+                                type.contains("Subject", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "Name", "name", "Short")[id]?.let { subjects[id] = it }
+                                type.contains("User", ignoreCase = true) || type.contains("Teacher", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "FirstName", "LastName", "Name", "name")[id]?.let { users[id] = it }
+                            }
+                        }
+                    }
+                }
+                return ResourceMaps(subjects, users, classrooms)
             }
 
             private fun index(bucket: JsonElement?, vararg nameKeys: String): Map<String, String> {
