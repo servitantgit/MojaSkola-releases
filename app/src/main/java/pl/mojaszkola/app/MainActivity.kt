@@ -82,7 +82,13 @@ class MainActivity : ComponentActivity() {
                 onLoadProfile = {
                     withContext(Dispatchers.IO) {
                         val id = container.librusAccountRegistry.snapshot().activeAccountId
-                        if (id == null) container.loadLibrusProfile() else container.loadLibrusProfile(id)
+                        if (id == null) container.loadLibrusProfile() else {
+                            container.loadLibrusProfile(id).also { result ->
+                                if (result is LibrusProfileResult.Success) {
+                                    result.profile.displayName?.let { container.updateLibrusAccountDisplayName(id, it) }
+                                }
+                            }
+                        }
                     }
                 },
                 onLoadGrades = {

@@ -343,6 +343,10 @@ class AppContainer(
         return accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreAndValidateSession()
     }
 
+    fun updateLibrusAccountDisplayName(accountId: String, displayName: String) {
+        if (displayName.isNotBlank()) librusAccountRegistry.updateDisplayName(accountId, displayName)
+    }
+
     /** Removes one account without touching any other account's session or cache. */
     fun removeLibrusAccount(accountId: String) {
         val id = LibrusAccountId.fromValue(accountId)
