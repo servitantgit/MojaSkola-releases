@@ -32,10 +32,6 @@ class LibrusLoginClient(
         // Do not let cookies from an earlier attempt make a failed login look successful.
         cookieJar.clear()
 
-        // Match FSC: the API-root maintenance request is optional and must not
-        // block login if the endpoint is unavailable.
-        runCatching { transport.execute(requestFactory.createApiWarmupRequest()) }
-
         val warmup = transport.execute(requestFactory.createPortalWarmupRequest())
         if (warmup.statusCode !in SUCCESS_STATUS_RANGE) {
             throw LibrusSessionNotEstablishedException(warmup.statusCode)
