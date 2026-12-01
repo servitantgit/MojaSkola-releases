@@ -13,8 +13,9 @@ class LibrusSessionNotEstablishedException(
 ) : Exception("Librus did not establish a complete session")
 
 /**
- * Coordinates the modeled OAuth login request, response destination, and
- * in-memory session-cookie verification. It never persists credentials.
+ * Executes the complete Synergia OAuth flow documented by FSC:
+ * portal warm-up, credential POST, optional goTo, 2FA completion and optional grant.
+ * Credentials are never persisted by this class.
  */
 class LibrusLoginClient(
     private val requestFactory: ProtocolAuthenticationRequestFactory,
@@ -27,9 +28,14 @@ class LibrusLoginClient(
         LibrusLoginRejectedException::class,
         LibrusSessionNotEstablishedException::class
     )
-    fun login(login: String, password: String): LibrusLoginSession {
+    fun login(login: String, password: String, sessionValidationUrl: HttpUrl): LibrusLoginSession {
         // Do not let cookies from an earlier attempt make a failed login look successful.
         cookieJar.clear()
+
+        val warmup = transport.execute(requestFactory.createPortalWarmupRequest())
+        if (warmup.statusCode !in SUCCESS_STATUS_RANGE) {
+            throw LibrusSessionNotEstablishedException(warmup.statusCode)
+        }
 
         var response = transport.execute(requestFactory.createLoginRequest(login, password))
         val visitedDestinations = linkedSetOf(response.finalUrl.toString())
@@ -40,12 +46,10 @@ class LibrusLoginClient(
             val destination = parsed.destination
 
             if (destination == null || destination == response.finalUrl) {
-                if (response.statusCode in SUCCESS_STATUS_RANGE &&
-                    cookieJar.hasRequiredSessionCookies(response.finalUrl)
-                ) {
-                    return LibrusLoginSession(response.finalUrl)
+                if (response.statusCode !in SUCCESS_STATUS_RANGE) {
+                    throw LibrusSessionNotEstablishedException(response.statusCode)
                 }
-                throw LibrusSessionNotEstablishedException(response.statusCode)
+                break
             }
 
             if (!visitedDestinations.add(destination.toString())) {
@@ -63,6 +67,25 @@ class LibrusLoginClient(
                     .build()
             )
         }
+
+        // Librus only completes the Synergia session after this explicit OAuth step.
+        val twoFactorResponse = transport.execute(requestFactory.createTwoFactorCompletionRequest())
+        if (twoFactorResponse.statusCode !in SUCCESS_STATUS_RANGE) {
+            throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
+        }
+
+        // FSC treats Grant as optional because not every deployment requires it.
+        runCatching {
+            transport.execute(requestFactory.createGrantRequest())
+        }
+
+        // Validate cookies against the actual protected gateway resource, not the
+        // OAuth endpoint: session cookies are commonly scoped to /gateway.
+        if (!cookieJar.hasRequiredSessionCookies(sessionValidationUrl)) {
+            throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
+        }
+
+        return LibrusLoginSession(sessionValidationUrl)
     }
 
     private companion object {
