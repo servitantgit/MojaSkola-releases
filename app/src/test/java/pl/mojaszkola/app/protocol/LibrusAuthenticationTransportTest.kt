@@ -168,7 +168,11 @@ class LibrusAuthenticationTransportTest {
         assertEquals("GET", redirected.method)
         assertEquals(null, redirected.body)
         assertEquals("https://synergia.librus.pl/gateway/", redirected.url.toString())
-        assertEquals(0, redirected.headers.size)
+        assertEquals(1, redirected.headers.size)
+        assertEquals(
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            redirected.header("User-Agent")
+        )
     }
 
     @Test
