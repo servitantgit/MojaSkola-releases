@@ -120,6 +120,11 @@ class MainActivity : ComponentActivity() {
                         if (id == null) container.loadLibrusTimetable(weekStart) else container.loadLibrusTimetable(id, weekStart)
                     }
                 },
+                onDashboardFreshness = { weekStart ->
+                    withContext(Dispatchers.IO) {
+                        container.dashboardFreshness(container.librusAccountRegistry.snapshot().activeAccountId, weekStart)
+                    }
+                },
                 onLogin = { login, password ->
                     withContext(Dispatchers.IO) {
                         container.loginLibrusAccount(login, password)
@@ -141,6 +146,7 @@ private fun MojaSzkolaApp(
     onLoadHomework: suspend (Map<String, String>) -> LibrusHomeworkResult,
     onLoadClass: suspend () -> LibrusClassResult,
     onLoadTimetable: suspend (String) -> LibrusTimetableResult,
+    onDashboardFreshness: suspend (String) -> Map<String, Long?>,
     onLogin: suspend (String, String) -> Unit
 ) {
     var login by remember { mutableStateOf("") }
@@ -173,6 +179,8 @@ private fun MojaSzkolaApp(
     var timetable by remember { mutableStateOf<LibrusTimetableWeek?>(null) }
     var timetableLoading by remember { mutableStateOf(false) }
     var timetableStatus by remember { mutableStateOf<String?>(null) }
+    var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
+    var refreshingAll by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -230,6 +238,7 @@ private fun MojaSzkolaApp(
         } catch (_: Exception) {
             errorMessage = "Не вдалося відновити сесію Librus."
         } finally {
+            if (authenticated) dashboardFreshness = onDashboardFreshness(weekStart)
             restoreChecking = false
         }
     }
@@ -344,6 +353,37 @@ private fun MojaSzkolaApp(
                         profileLoading = profileLoading,
                         profileStatus = profileStatus,
                         classStatus = classStatus,
+                        dashboardFreshness = dashboardFreshness,
+                        refreshingAll = refreshingAll,
+                        onRefreshAll = {
+                            if (!refreshingAll) scope.launch {
+                                refreshingAll = true
+                                try {
+                                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
+                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                    }
+                                    if (profileAuthorized) {
+                                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
+                                            diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                        }
+                                        if (classAuthorized) {
+                                            loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
+                                                diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                            }
+                                            loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
+                                                diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                            }
+                                            loadHomework(onLoadHomework, LibrusHomeworkRepository.teacherSubjectMap(timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                                diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                            }
+                                        }
+                                    }
+                                    dashboardFreshness = onDashboardFreshness(weekStart)
+                                } finally {
+                                    refreshingAll = false
+                                }
+                            }
+                        },
                         selectedTab = dashboardTab,
                         onTabSelected = { dashboardTab = it },
                         onWeekChange = { targetWeek ->
