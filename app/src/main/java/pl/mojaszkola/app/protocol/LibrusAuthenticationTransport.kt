@@ -3,7 +3,6 @@ package pl.mojaszkola.app.protocol
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import okhttp3.CookieJar
-import okhttp3.Headers
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
