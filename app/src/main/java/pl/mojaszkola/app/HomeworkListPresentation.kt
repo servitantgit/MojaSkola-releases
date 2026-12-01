@@ -1,6 +1,8 @@
 package pl.mojaszkola.app
 
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import pl.mojaszkola.app.protocol.LibrusHomework
 
 internal data class HomeworkSections(
@@ -17,16 +19,34 @@ internal fun splitHomeworkItems(
     val past = mutableListOf<LibrusHomework>()
     val currentAndFuture = mutableListOf<LibrusHomework>()
     items.forEach { item ->
-        val dueDate = runCatching { LocalDate.parse(item.date.take(10)) }.getOrNull()
+        val dueDate = parseHomeworkDate(item.date)
         if (dueDate != null && dueDate.isBefore(today)) past += item else currentAndFuture += item
     }
-    val sortByDate = compareBy<LibrusHomework> { it.date.isBlank() }
-        .thenComparator { left, right ->
-            if (nearestFirst) left.date.compareTo(right.date)
-            else right.date.compareTo(left.date)
+
+    val dateComparator = Comparator<LibrusHomework> { left, right ->
+        val leftDate = parseHomeworkDate(left.date)
+        val rightDate = parseHomeworkDate(right.date)
+        when {
+            leftDate == null && rightDate == null -> 0
+            leftDate == null -> 1
+            rightDate == null -> -1
+            nearestFirst -> leftDate.compareTo(rightDate)
+            else -> rightDate.compareTo(leftDate)
         }
+    }
+
     return HomeworkSections(
-        currentAndFuture.sortedWith(sortByDate),
-        past.sortedWith(sortByDate)
+        currentAndFuture.sortedWith(dateComparator),
+        past.sortedWith(dateComparator)
     )
+}
+
+/** Librus responses normally use ISO dates; tolerate the Polish display form too. */
+private fun parseHomeworkDate(raw: String): LocalDate? {
+    val value = raw.trim()
+    if (value.isBlank()) return null
+    runCatching { LocalDate.parse(value.take(10)) }.getOrNull()?.let { return it }
+    return runCatching {
+        LocalDate.parse(value, DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT))
+    }.getOrNull()
 }
