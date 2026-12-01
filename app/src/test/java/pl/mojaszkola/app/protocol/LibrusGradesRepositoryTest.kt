@@ -44,13 +44,14 @@ class LibrusGradesRepositoryTest {
     ): LibrusGradesRepository {
         var standardResponseBody: String? = null
         return LibrusGradesRepository(factory, LibrusAuthenticationExecutor { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
             val response = handler(request)
-            if (request.url.encodedPath == "/Grades") {
+            if (path == "/Grades") {
                 standardResponseBody = response.body
                 response
             } else if (response.body != null &&
-                (response.body == standardResponseBody || response.body.contains("\"Pages\""))) {
-                val emptyBody = when (request.url.encodedPath) {
+                (response.body == standardResponseBody)) {
+                val emptyBody = when (path) {
                     "/Units" -> """{"Units":[]}"""
                     "/PointGrades/Categories", "/TextGrades/Categories" -> """{"Categories":[]}"""
                     "/DescriptiveGrades/Skills" -> """{"Skills":[]}"""
@@ -133,7 +134,7 @@ class LibrusGradesRepositoryTest {
     @Test fun loadsOptionalGradeSourcesUsingUnitsFlagsAndLookupCollections() {
         val requested = mutableListOf<String>()
         val result = repository { request ->
-            val path = request.url.encodedPath
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
             requested += path
             val body = when (path) {
                 "/Grades" -> """{"Grades":[{"Id":1,"Grade":"5","SubjectName":"Math"}]}"""
@@ -173,7 +174,7 @@ class LibrusGradesRepositoryTest {
     @Test fun doesNotRequestDisabledPointOrDescriptiveGradeSources() {
         val requested = mutableListOf<String>()
         val result = repository { request ->
-            val path = request.url.encodedPath
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
             requested += path
             val body = when (path) {
                 "/Grades" -> """{"Grades":[]}"""
