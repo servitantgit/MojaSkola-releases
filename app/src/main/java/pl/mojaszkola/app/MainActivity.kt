@@ -50,6 +50,7 @@ import pl.mojaszkola.app.protocol.LibrusHomeworkResult
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
+import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +72,12 @@ class MainActivity : ComponentActivity() {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
                         if (activeId == null) container.logoutLibrus() else container.removeLibrusAccount(activeId)
                     }
+                },
+                onAccountSnapshot = {
+                    withContext(Dispatchers.IO) { container.librusAccountRegistry.snapshot() }
+                },
+                onSelectAccount = { accountId ->
+                    withContext(Dispatchers.IO) { container.selectLibrusAccount(accountId) }
                 },
                 onLoadProfile = {
                     withContext(Dispatchers.IO) {
@@ -116,6 +123,8 @@ class MainActivity : ComponentActivity() {
 private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
+    onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
+    onSelectAccount: suspend (String) -> SessionRestoreResult,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadGrades: suspend () -> LibrusGradesResult,
     onLoadHomework: suspend () -> LibrusHomeworkResult,
@@ -128,6 +137,9 @@ private fun MojaSzkolaApp(
     var loading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var authenticated by remember { mutableStateOf(false) }
+    var addingAccount by remember { mutableStateOf(false) }
+    var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
+    var activeAccountId by remember { mutableStateOf<String?>(null) }
     var restoreChecking by remember { mutableStateOf(true) }
     var restoredLocally by remember { mutableStateOf(false) }
     var restoredStatus by remember { mutableStateOf<String?>(null) }
@@ -149,6 +161,9 @@ private fun MojaSzkolaApp(
 
     LaunchedEffect(Unit) {
         try {
+            val accountSnapshot = onAccountSnapshot()
+            accounts = accountSnapshot.accounts
+            activeAccountId = accountSnapshot.activeAccountId
             when (onRestoreSession()) {
                 SessionRestoreResult.RestoredAndValidated -> {
                     authenticated = true
@@ -218,6 +233,78 @@ private fun MojaSzkolaApp(
                     Spacer(Modifier.height(12.dp))
                     Text("Перевірка збереженої сесії…")
                 } else if (authenticated) {
+                    accounts.forEachIndexed { index, account ->
+                        Button(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            enabled = !loading && account.accountId != activeAccountId,
+                            onClick = {
+                                loading = true
+                                scope.launch {
+                                    try {
+                                        when (onSelectAccount(account.accountId)) {
+                                            SessionRestoreResult.RestoredAndValidated,
+                                            SessionRestoreResult.SessionValidationUnavailable,
+                                            SessionRestoreResult.SessionValidationUnknown,
+                                            SessionRestoreResult.RestoredLocally -> {
+                                                activeAccountId = account.accountId
+                                                restoredLocally = false
+                                                restoredStatus = null
+                                                profileStatus = null
+                                                classStatus = null
+                                                timetable = null
+                                                timetableStatus = null
+                                                grades = emptyList()
+                                                gradesStatus = null
+                                                homework = emptyList()
+                                                homeworkStatus = null
+                                                authenticated = true
+                                                val refreshed = onAccountSnapshot()
+                                                accounts = refreshed.accounts
+                                                activeAccountId = refreshed.activeAccountId
+                                                val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
+                                                    authenticated = false
+                                                    scope.launch { onLogout() }
+                                                }
+                                                if (profileAuthorized) {
+                                                    val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it }) {
+                                                        authenticated = false
+                                                        scope.launch { onLogout() }
+                                                    }
+                                                    if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it }) {
+                                                        authenticated = false
+                                                        scope.launch { onLogout() }
+                                                    }
+                                                    if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it }) {
+                                                        authenticated = false
+                                                        scope.launch { onLogout() }
+                                                    }
+                                                    if (authenticated) loadHomework(onLoadHomework, { homeworkLoading = it }, { homework = it }, { homeworkStatus = it }) {
+                                                        authenticated = false
+                                                        scope.launch { onLogout() }
+                                                    }
+                                                }
+                                            }
+                                            else -> {
+                                                authenticated = false
+                                                errorMessage = "Не вдалося відновити сесію цього облікового запису."
+                                            }
+                                        }
+                                    } finally {
+                                        loading = false
+                                    }
+                                }
+                            }
+                        ) {
+                            Text((if (account.accountId == activeAccountId) "✓ " else "") +
+                                account.displayName.ifBlank { "Обліковий запис \${index + 1}" })
+                        }
+                    }
+                    if (accounts.size < 3) {
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { addingAccount = true; authenticated = false; errorMessage = null }
+                        ) { Text("Додати дитину") }
+                    }
                     Text(
                         text = restoredStatus ?: if (restoredLocally)
                             "Збережену сесію відновлено локально. Її чинність на сервері ще не підтверджена."
@@ -346,6 +433,9 @@ private fun MojaSzkolaApp(
                     Button(onClick = {
                         scope.launch {
                             onLogout()
+                            val snapshot = onAccountSnapshot()
+                            accounts = snapshot.accounts
+                            activeAccountId = snapshot.activeAccountId
                             authenticated = false
                             restoredLocally = false
                             restoredStatus = null
@@ -361,6 +451,27 @@ private fun MojaSzkolaApp(
                         }
                     }) { Text("Вийти") }
                 } else {
+                    if (addingAccount && activeAccountId != null) {
+                        Button(onClick = {
+                            scope.launch {
+                                loading = true
+                                try {
+                                    val result = onSelectAccount(activeAccountId!!)
+                                    if (result == SessionRestoreResult.RestoredAndValidated ||
+                                        result == SessionRestoreResult.SessionValidationUnavailable ||
+                                        result == SessionRestoreResult.SessionValidationUnknown ||
+                                        result == SessionRestoreResult.RestoredLocally
+                                    ) {
+                                        authenticated = true
+                                        addingAccount = false
+                                        errorMessage = null
+                                    } else {
+                                        errorMessage = "Не вдалося повернутися до попереднього облікового запису."
+                                    }
+                                } finally { loading = false }
+                            }
+                        }) { Text("Скасувати додавання") }
+                    }
                     OutlinedTextField(
                         value = login,
                         onValueChange = { login = it; errorMessage = null },
@@ -396,6 +507,10 @@ private fun MojaSzkolaApp(
                                 scope.launch {
                                     try {
                                         onLogin(login.trim(), password)
+                                        val snapshot = onAccountSnapshot()
+                                        accounts = snapshot.accounts
+                                        activeAccountId = snapshot.activeAccountId
+                                        addingAccount = false
                                         authenticated = true
                                         password = ""
                                         val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it }, { profileLoading = it }) {
