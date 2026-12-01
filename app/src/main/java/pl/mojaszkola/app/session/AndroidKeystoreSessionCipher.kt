@@ -8,16 +8,24 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import pl.mojaszkola.app.data.LibrusAccountId
 
 /**
  * AES-256-GCM encryption backed by a non-exportable Android Keystore key.
- * A fresh IV is generated for every encryption operation.
+ * A fresh IV is generated for every encryption operation. Account-scoped instances
+ * bind ciphertext to the account ID so snapshots cannot be moved between accounts.
  */
-class AndroidKeystoreSessionCipher : SessionCipher {
+class AndroidKeystoreSessionCipher(
+    accountId: LibrusAccountId? = null
+) : SessionCipher {
+    private val associatedData = accountId?.let {
+        "MojaSzkola:LibrusSession:v1:${it.value}".toByteArray(Charsets.UTF_8)
+    } ?: "MojaSzkola:LibrusSession:v1".toByteArray(Charsets.UTF_8)
+
     override fun encrypt(plaintext: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
-        cipher.updateAAD(ASSOCIATED_DATA)
+        cipher.updateAAD(associatedData)
         val encrypted = cipher.doFinal(plaintext.toByteArray(Charsets.UTF_8))
         val payload = cipher.iv + encrypted
         return Base64.encodeToString(payload, Base64.NO_WRAP)
@@ -31,7 +39,7 @@ class AndroidKeystoreSessionCipher : SessionCipher {
         val encrypted = payload.copyOfRange(IV_LENGTH, payload.size)
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(TAG_LENGTH_BITS, iv))
-        cipher.updateAAD(ASSOCIATED_DATA)
+        cipher.updateAAD(associatedData)
         return cipher.doFinal(encrypted).toString(Charsets.UTF_8)
     }
 
@@ -61,6 +69,5 @@ class AndroidKeystoreSessionCipher : SessionCipher {
         const val IV_LENGTH = 12
         const val TAG_LENGTH_BITS = 128
         const val KEY_SIZE_BITS = 256
-        val ASSOCIATED_DATA = "MojaSzkola:LibrusSession:v1".toByteArray(Charsets.UTF_8)
     }
 }

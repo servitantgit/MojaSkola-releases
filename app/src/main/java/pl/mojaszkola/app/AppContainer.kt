@@ -5,6 +5,10 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import androidx.room.Room
+import pl.mojaszkola.app.data.AccountScopedModuleCache
+import pl.mojaszkola.app.data.LibrusAccountId
+import pl.mojaszkola.app.data.LibrusAccountRegistry
+import pl.mojaszkola.app.data.SharedPreferencesLibrusAccountRegistryStorage
 import pl.mojaszkola.app.data.AndroidKeystoreCacheCipher
 import pl.mojaszkola.app.data.EncryptedModuleCache
 import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
@@ -43,6 +47,7 @@ import pl.mojaszkola.app.protocol.ProtocolRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolUrlResolver
 import pl.mojaszkola.app.session.AndroidKeystoreSessionCipher
 import pl.mojaszkola.app.session.EncryptedSessionStore
+import pl.mojaszkola.app.session.LibrusAccountSessionFactory
 import pl.mojaszkola.app.session.LibrusCookieSnapshotCodec
 import pl.mojaszkola.app.session.LibrusSessionPersistence
 import pl.mojaszkola.app.session.SharedPreferencesEncryptedValueStorage
@@ -55,6 +60,19 @@ class AppContainer(
     val cacheDatabase: MojaSzkolaCacheDatabase by lazy {
         Room.databaseBuilder(applicationContext, MojaSzkolaCacheDatabase::class.java, "mojaszkola-cache.db").build()
     }
+
+    /** Account list and active selection contain only opaque IDs and display labels. */
+    val librusAccountRegistry: LibrusAccountRegistry by lazy {
+        LibrusAccountRegistry(SharedPreferencesLibrusAccountRegistryStorage(applicationContext))
+    }
+
+    /** Factory for independent cookie jars and encrypted session stores per account. */
+    val librusAccountSessionFactory: LibrusAccountSessionFactory by lazy {
+        LibrusAccountSessionFactory(applicationContext)
+    }
+
+    fun accountScopedModuleCache(accountId: LibrusAccountId): AccountScopedModuleCache =
+        AccountScopedModuleCache(moduleCache, accountId)
 
     val moduleCache: EncryptedModuleCache by lazy {
         EncryptedModuleCache(RoomModuleCacheStorage(cacheDatabase.moduleCacheDao()), AndroidKeystoreCacheCipher())

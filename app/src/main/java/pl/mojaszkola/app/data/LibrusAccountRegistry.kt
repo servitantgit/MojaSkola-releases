@@ -1,13 +1,17 @@
 package pl.mojaszkola.app.data
 
+import kotlinx.serialization.Serializable
+
 /**
  * Non-sensitive account metadata. The login and password are deliberately not retained.
  */
+@Serializable
 data class LibrusAccountEntry(
     val accountId: String,
     val displayName: String
 )
 
+@Serializable
 data class LibrusAccountRegistrySnapshot(
     val accounts: List<LibrusAccountEntry> = emptyList(),
     val activeAccountId: String? = null

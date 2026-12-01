@@ -25,6 +25,12 @@ class AccountScopedModuleCacheTest {
         assertFalse(first.sessionPreferencesName.contains("student"))
     }
 
+    @Test fun accountIdCanBeRestoredFromValidatedOpaqueValue() {
+        val id = LibrusAccountId.fromLogin("child")
+        assertEquals(id, LibrusAccountId.fromValue(id.value))
+        assertThrows(IllegalArgumentException::class.java) { LibrusAccountId.fromValue("raw-login") }
+    }
+
     @Test fun cacheDataIsIsolatedBetweenAccounts() {
         val base = EncryptedModuleCache(Storage(), Cipher())
         val first = AccountScopedModuleCache(base, LibrusAccountId.fromLogin("child.one"))
