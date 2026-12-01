@@ -141,8 +141,8 @@ class LibrusGradesRepository(
         val subjectId = subjectObject?.string("Id")
         val subject = when (subjectRef) {
             is JsonPrimitive -> subjectRef.content
-            is JsonObject -> subjectObject.string("Name") ?: subjectObject.string("name") ?:
-                subjectObject.string("Short") ?: subjectId?.let(subjects::get).orEmpty()
+            is JsonObject -> subjectObject?.string("Name") ?: subjectObject?.string("name") ?:
+                subjectObject?.string("Short") ?: subjectId?.let(subjects::get).orEmpty()
             else -> item.string("SubjectName") ?: item.string("subjectName").orEmpty()
         }.trim()
         val categoryValue = item["Category"] ?: item["GradeCategory"] ?: item["Type"]
