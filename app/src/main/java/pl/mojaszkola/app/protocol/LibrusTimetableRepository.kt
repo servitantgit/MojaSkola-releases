@@ -175,10 +175,12 @@ class LibrusTimetableRepository(
             val teacher = maps.personName(record["Teacher"] ?: record["SubstituteTeacher"] ?: record["TeacherTo"])
             val originalSubject = maps.subjectName(record["OrgSubject"] ?: record["SubjectFrom"])
             val subject = maps.subjectName(record["Subject"] ?: record["SubjectTo"])
+            val originalRoom = maps.roomName(record["OrgClassroom"] ?: record["OrgRoom"] ?: record["ClassroomFrom"] ?: record["RoomFrom"])
+            val room = maps.roomName(record["Classroom"] ?: record["Room"] ?: record["ClassroomTo"] ?: record["RoomTo"])
             val note = listOf("Note", "SubstitutionNote", "Reason", "Description").firstNotNullOfOrNull {
                 (record[it] as? JsonPrimitive)?.content?.takeIf { value -> value.isNotBlank() }
             }
-            (date to number) to SubstitutionValues(teacher, originalTeacher, subject, originalSubject, note)
+            (date to number) to SubstitutionValues(teacher, originalTeacher, subject, originalSubject, room, originalRoom, note)
         }.toMap()
         if (indexed.isEmpty()) return days
         return days.mapValues { (date, lessons) -> lessons.map { lesson ->
@@ -187,18 +189,27 @@ class LibrusTimetableRepository(
                 ?: lesson.teacher.takeIf { values.teacher != null && values.teacher != lesson.teacher }
             val originalSubject = values.originalSubject ?: lesson.originalSubject
                 ?: lesson.subject.takeIf { values.subject != null && values.subject != lesson.subject }
+            val originalRoom = values.originalRoom ?: lesson.originalRoom
+                ?: lesson.room.takeIf { values.room != null && values.room != lesson.room }
             val teacher = values.teacher ?: lesson.teacher
             val subject = values.subject ?: lesson.subject
+            val room = values.room ?: lesson.room
             val note = values.note ?: lesson.substitutionNote
             val differs = (originalTeacher != null && originalTeacher != teacher) ||
-                (originalSubject != null && originalSubject != subject) || !note.isNullOrBlank()
-            lesson.copy(subject = subject, teacher = teacher, substitution = lesson.substitution || differs,
+                (originalSubject != null && originalSubject != subject) ||
+                (originalRoom != null && originalRoom != room) || !note.isNullOrBlank()
+            lesson.copy(subject = subject, teacher = teacher, room = room, substitution = differs,
                 originalSubject = originalSubject?.takeIf { it.isNotBlank() },
-                originalTeacher = originalTeacher?.takeIf { it.isNotBlank() }, substitutionNote = note)
+                originalTeacher = originalTeacher?.takeIf { it.isNotBlank() },
+                originalRoom = originalRoom?.takeIf { it.isNotBlank() }, substitutionNote = note)
         } }
     }
 
-    private data class SubstitutionValues(val teacher: String?, val originalTeacher: String?, val subject: String?, val originalSubject: String?, val note: String?)
+    private data class SubstitutionValues(
+        val teacher: String?, val originalTeacher: String?,
+        val subject: String?, val originalSubject: String?,
+        val room: String?, val originalRoom: String?, val note: String?
+    )
 
     private fun substitutionDate(record: JsonObject): String? {
         val keys = listOf("Date", "date", "Day", "day", "LessonDate", "lessonDate", "From", "from", "StartDate", "startDate")
