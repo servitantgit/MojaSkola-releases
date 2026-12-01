@@ -52,6 +52,8 @@ class EncryptedModuleCache(
         }
     }
 
+    fun updatedAt(module: String, cacheKey: String): Long? = storage.read(module, cacheKey)?.updatedAtEpochMillis
+
     fun delete(module: String, cacheKey: String) = storage.delete(module, cacheKey)
     fun clearModule(module: String) = storage.deleteModule(module)
 
