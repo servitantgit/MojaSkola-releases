@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Clear all user-specific encrypted cache modules (timetable, homework, grades, profile, class) together with the Librus cookie session on logout.
 - Persist current profile and class metadata in the encrypted Room cache and use the matching snapshots for network I/O failures and HTTP 5xx. HTTP 401 and invalid responses are never masked by cached data.
 - Persist complete grade results in the encrypted Room cache and use the matching snapshot for network I/O failures and HTTP 5xx. HTTP 401 and invalid responses are never masked by cached grades.
 - Persist validated timetable weeks and homework assignments in the encrypted Room cache. Cached data is used for network I/O failures and HTTP 5xx only; HTTP 401 and invalid responses are never masked.

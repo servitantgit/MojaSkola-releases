@@ -260,6 +260,12 @@ class AppContainer(
         }
     }
 
+    /** Clears the authenticated session and all user-specific offline snapshots. Call on Dispatchers.IO. */
+    fun logoutLibrus() {
+        librusAuthenticationCoordinator.logout()
+        listOf("timetable", "homework", "grades", "profile", "class").forEach(moduleCache::clearModule)
+    }
+
     val librusAuthenticationCoordinator: LibrusAuthenticationCoordinator by lazy {
         LibrusAuthenticationCoordinator(
             loadCatalog = protocolCatalogRepository::refresh,

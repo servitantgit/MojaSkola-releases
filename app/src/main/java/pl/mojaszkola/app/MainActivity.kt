@@ -63,7 +63,7 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 onLogout = {
-                    withContext(Dispatchers.IO) { container.librusAuthenticationCoordinator.logout() }
+                    withContext(Dispatchers.IO) { container.logoutLibrus() }
                 },
                 onLoadProfile = {
                     withContext(Dispatchers.IO) { container.loadLibrusProfile() }
