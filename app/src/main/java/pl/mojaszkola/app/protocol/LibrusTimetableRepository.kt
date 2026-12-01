@@ -209,8 +209,8 @@ class LibrusTimetableRepository(
     }
 
     private fun JsonObject.differentIds(original: String, current: String): Boolean {
-        val originalId = (this[original] as? JsonObject)?.get("Id").asString()
-        val currentId = (this[current] as? JsonObject)?.get("Id").asString()
+        val originalId = (this[original] as? JsonObject)?.get("Id").asJsonString()
+        val currentId = (this[current] as? JsonObject)?.get("Id").asJsonString()
         return originalId != null && currentId != null && originalId != currentId
     }
 
@@ -227,8 +227,8 @@ class LibrusTimetableRepository(
 
         fun personName(ref: JsonElement?): String? {
             val objectRef = ref as? JsonObject
-            val first = objectRef?.get("FirstName").asString()
-            val last = objectRef?.get("LastName").asString()
+            val first = objectRef?.get("FirstName").asJsonString()
+            val last = objectRef?.get("LastName").asJsonString()
             val direct = listOfNotNull(first, last).joinToString(" ").takeIf { it.isNotBlank() }
             return direct ?: resolve(ref, users, "Name", "name")
         }
