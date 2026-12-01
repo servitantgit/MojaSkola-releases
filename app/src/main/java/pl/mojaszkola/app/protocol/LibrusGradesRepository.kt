@@ -80,8 +80,9 @@ class LibrusGradesRepository(
             pages++
             val next = nextPageUrl(root)
             if (next == null) {
+                loadSubjectDirectory(subjectNames)
                 val standard = rawGrades.mapNotNull { parseGrade(it, subjectNames) }
-                val result = loadAdditionalSources(standard, pages)
+                val result = loadAdditionalSources(standard, pages, subjectNames)
                 if (result is LibrusGradesResult.Success) {
                     runCatching { cache?.write(LibrusGradesCacheSnapshot(result.grades, result.pageCount)) }
                 }
@@ -109,7 +110,8 @@ class LibrusGradesRepository(
      */
     private fun loadAdditionalSources(
         standard: List<LibrusGrade>,
-        pageCount: Int
+        pageCount: Int,
+        subjectNames: Map<String, String>
     ): LibrusGradesResult {
         val grades = standard.toMutableList()
         val units = executeEndpoint("units")
@@ -119,20 +121,20 @@ class LibrusGradesRepository(
         } ?: GradeUnitFlags(null, null)
 
         if (flags.point == true) {
-            val result = loadSource("grades-point", "point")
+            val result = loadSource("grades-point", "point", subjectNames)
             if (result.unauthorized) return LibrusGradesResult.Unauthorized
             result.grades.forEach(grades::add)
         }
         if (flags.descriptive == true) {
-            val result = loadSource("grades-descriptive", "descriptive")
+            val result = loadSource("grades-descriptive", "descriptive", subjectNames)
             if (result.unauthorized) return LibrusGradesResult.Unauthorized
             result.grades.forEach(grades::add)
         }
-        val text = loadSource("grades-text", "text")
+        val text = loadSource("grades-text", "text", subjectNames)
         if (text.unauthorized) return LibrusGradesResult.Unauthorized
         text.grades.forEach(grades::add)
 
-        val behaviour = loadSource("grades-behaviour", "behaviour")
+        val behaviour = loadSource("grades-behaviour", "behaviour", subjectNames)
         if (behaviour.unauthorized) return LibrusGradesResult.Unauthorized
         behaviour.grades.forEach(grades::add)
 
@@ -170,7 +172,11 @@ class LibrusGradesRepository(
             descriptive.takeIf { it.isNotEmpty() }?.any { it })
     }
 
-    private fun loadSource(endpointId: String, sourceType: String): AdditionalSourceResult {
+    private fun loadSource(
+        endpointId: String,
+        sourceType: String,
+        directorySubjects: Map<String, String>
+    ): AdditionalSourceResult {
         val response = executeEndpoint(endpointId) ?: return AdditionalSourceResult()
         if (response.statusCode == 401) return AdditionalSourceResult(unauthorized = true)
         if (response.statusCode !in 200..299 ||
@@ -181,7 +187,7 @@ class LibrusGradesRepository(
             ?: return AdditionalSourceResult()
         val collection = extractNamedCollection(root, listOf("Grades", "grades", "Items"))
             ?: return AdditionalSourceResult()
-        val subjects = mutableMapOf<String, String>()
+        val subjects = directorySubjects.toMutableMap()
         collectSubjects((root as? JsonObject)?.get("Resources") as? JsonObject, subjects)
 
         val categoryNames = if (collection.isEmpty()) emptyMap() else when (sourceType) {
@@ -202,6 +208,24 @@ class LibrusGradesRepository(
             parseAdditionalGrade(item, sourceType, subjects, categoryNames, commentNames)
         }
         return AdditionalSourceResult(parsed)
+    }
+
+    /** Resolves ID-only Subject references using the same directory as FSC. */
+    private fun loadSubjectDirectory(target: MutableMap<String, String>) {
+        val response = executeEndpoint("subjects") ?: return
+        if (response.statusCode !in 200..299 ||
+            response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) {
+            return
+        }
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+            ?: return
+        val values = extractNamedCollection(root, listOf("Subjects", "subjects", "Items")) ?: return
+        values.forEach { element ->
+            val item = element as? JsonObject ?: return@forEach
+            val id = item.string("Id") ?: item.string("id") ?: return@forEach
+            val name = item.string("Name") ?: item.string("name") ?: item.string("Short")
+            if (!name.isNullOrBlank()) target[id] = name
+        }
     }
 
     private fun executeEndpoint(endpointId: String): LibrusAuthenticationHttpResponse? {
@@ -260,12 +284,21 @@ class LibrusGradesRepository(
 
         val subjectRef = item["Subject"] ?: item["subject"]
         val subjectObject = subjectRef as? JsonObject
-        val subjectId = subjectObject?.string("Id")
+        val subjectId = subjectObject?.string("Id") ?: subjectObject?.string("id")
         var subject = when (subjectRef) {
-            is JsonPrimitive -> subjectRef.content
+            is JsonPrimitive -> subjects[subjectRef.content] ?: subjectRef.content
             is JsonObject -> subjectObject?.string("Name") ?: subjectObject?.string("name")
                 ?: subjectObject?.string("Short") ?: subjectId?.let(subjects::get).orEmpty()
             else -> item.string("SubjectName") ?: item.string("subjectName").orEmpty()
+        }.ifBlank {
+            val lessonSubject = (item["Lesson"] as? JsonObject)?.get("Subject")
+            when (lessonSubject) {
+                is JsonPrimitive -> subjects[lessonSubject.content] ?: lessonSubject.content
+                is JsonObject -> lessonSubject.string("Name") ?: lessonSubject.string("name")
+                    ?: lessonSubject.string("Short")
+                    ?: (lessonSubject.string("Id") ?: lessonSubject.string("id"))?.let(subjects::get)
+                else -> null
+            }.orEmpty()
         }.trim()
 
         val rawValue: String = when (sourceType) {
@@ -381,12 +414,21 @@ class LibrusGradesRepository(
 
         val subjectRef = item["Subject"] ?: item["subject"]
         val subjectObject = subjectRef as? JsonObject
-        val subjectId = subjectObject?.string("Id")
+        val subjectId = subjectObject?.string("Id") ?: subjectObject?.string("id")
         val subject = when (subjectRef) {
-            is JsonPrimitive -> subjectRef.content
+            is JsonPrimitive -> subjects[subjectRef.content] ?: subjectRef.content
             is JsonObject -> subjectObject?.string("Name") ?: subjectObject?.string("name") ?:
                 subjectObject?.string("Short") ?: subjectId?.let(subjects::get).orEmpty()
             else -> item.string("SubjectName") ?: item.string("subjectName").orEmpty()
+        }.ifBlank {
+            val lessonSubject = (item["Lesson"] as? JsonObject)?.get("Subject")
+            when (lessonSubject) {
+                is JsonPrimitive -> subjects[lessonSubject.content] ?: lessonSubject.content
+                is JsonObject -> lessonSubject.string("Name") ?: lessonSubject.string("name") ?:
+                    lessonSubject.string("Short") ?:
+                    (lessonSubject.string("Id") ?: lessonSubject.string("id"))?.let(subjects::get)
+                else -> null
+            }.orEmpty()
         }.trim()
         val categoryValue = item["Category"] ?: item["GradeCategory"] ?: item["Type"]
         val category = when (categoryValue) {

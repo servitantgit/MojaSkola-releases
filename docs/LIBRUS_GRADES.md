@@ -1,6 +1,6 @@
 # Librus grades
 
-The Android grades repository loads the standard `GET /Grades` collection and the additional grade collections declared by the FSC catalog.
+The Android grades repository loads the standard `GET /Grades` collection and the additional grade collections declared by the FSC catalog. Subject labels are resolved from response `Resources.Subjects` and, when needed, the catalog-declared `GET /Subjects` directory; ID-only references are never presented as a fabricated common subject.
 
 ## Sources
 

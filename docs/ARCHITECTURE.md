@@ -160,3 +160,8 @@ FSC configures separate Librus credentials for each child (up to three), syncs e
 ## Authenticated dashboard UI
 
 The authenticated Compose screen is organized as a compact dashboard with four destinations: overview, timetable, grades, and homework. The overview shows count summaries and a short preview of recent grades and assignments; selecting a summary opens the corresponding full section. Timetable entries are grouped by date and rendered as lesson rows with period, time, subject, room, teacher, and explicit cancellation/substitution details. Grades are grouped by subject and presented in aligned value/type/semester/date columns, with comments and teacher details retained below each entry. Homework is displayed as dated subject cards. The UI consumes existing typed repository results only; it does not calculate unsupported averages, invent attendance data, or add network endpoints. Navigation and presentation changes do not alter login, account isolation, repository parsing, or encrypted caching.
+
+
+### Grade subject resolution
+
+The grades repository resolves subject names from each response's embedded `Resources.Subjects` collection and supplements missing entries from the catalog-declared `GET /Subjects` directory, matching FSC's ID-to-name resolution. Both object references (`Subject: { Id }`) and primitive ID references are resolved before grades are grouped in the UI. Directory lookup failure does not block valid grade records; unresolved names remain empty rather than being assigned a false subject.

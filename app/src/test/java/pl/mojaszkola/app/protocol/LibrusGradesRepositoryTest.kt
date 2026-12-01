@@ -20,6 +20,7 @@ class LibrusGradesRepositoryTest {
             {"id":"grades-standard","method":"GET","baseUrlId":"gateway","path":"/Grades",
              "pagination":{"nextLink":"Pages.Next","maxPages":10,"sameOrigin":true,"samePath":true,"httpsOnly":true,"detectLoops":true}},
             {"id":"units","method":"GET","baseUrlId":"gateway","path":"/Units"},
+            {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
             {"id":"grades-point","method":"GET","baseUrlId":"gateway","path":"/PointGrades"},
             {"id":"grades-point-categories","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Categories"},
             {"id":"grades-point-comments","method":"GET","baseUrlId":"gateway","path":"/PointGrades/Comments"},
@@ -90,6 +91,25 @@ class LibrusGradesRepositoryTest {
         assertEquals("2026-12-01", result.grades[0].date)
         assertEquals("Jan Kowalski", result.grades[0].teacher)
         assertEquals("+", result.grades[1].value)
+    }
+
+    @Test fun resolvesSubjectIdsThroughTheSubjectsDirectory() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[{"Id":101,"Grade":"5","Subject":{"Id":12}}]}"""
+                "/Subjects" -> """{"Subjects":[{"Id":12,"Name":"Mathematics"},{"Id":13,"Name":"History"}]}"""
+                "/Units" -> """{"Units":[]}"""
+                "/BaseTextGrades" -> """{"Grades":[{"Id":102,"Grade":"very good","Subject":{"Id":13}}]}"""
+                "/TextGrades/Categories" -> """{"Categories":[]}"""
+                "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        assertEquals("Mathematics", result.grades.first { it.id == "librus-standard-101" }.subject)
+        assertEquals("History", result.grades.first { it.id == "librus-text-102" }.subject)
     }
 
     @Test fun followsOnlySameOriginSamePathPages() {
