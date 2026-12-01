@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add an optional grades filter for records added in the current Monday–Friday school week, ending at today (or Friday on weekends).
 - Resolve Librus subject IDs through the `/Subjects` directory before grouping grades, preventing unrelated records from collapsing into the “Інший предмет” section.
 - Replace the authenticated unstructured data feed with a four-section dashboard for overview, timetable, grades, and homework.
 - Group timetable lessons by day, grades by subject in aligned columns, and homework into readable dated cards while retaining source-provided details.

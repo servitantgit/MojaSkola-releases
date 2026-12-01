@@ -93,6 +93,23 @@ class LibrusGradesRepositoryTest {
         assertEquals("+", result.grades[1].value)
     }
 
+    @Test fun keepsGradeDateSeparateFromTheDateItWasAdded() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[{"Id":201,"Grade":"5","SubjectName":"Math","Date":"01.12.2026","AddDate":"02.12.2026"}]}"""
+                "/Subjects" -> """{"Subjects":[]}"""
+                "/Units" -> """{"Units":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        assertEquals("2026-12-01", result.grades.single().date)
+        assertEquals("2026-12-02", result.grades.single().addedDate)
+    }
+
     @Test fun resolvesSubjectIdsThroughTheSubjectsDirectory() {
         val result = repository { request ->
             val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")

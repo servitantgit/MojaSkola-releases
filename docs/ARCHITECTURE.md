@@ -165,3 +165,8 @@ The authenticated Compose screen is organized as a compact dashboard with four d
 ### Grade subject resolution
 
 The grades repository resolves subject names from each response's embedded `Resources.Subjects` collection and supplements missing entries from the catalog-declared `GET /Subjects` directory, matching FSC's ID-to-name resolution. Both object references (`Subject: { Id }`) and primitive ID references are resolved before grades are grouped in the UI. Directory lookup failure does not block valid grade records; unresolved names remain empty rather than being assigned a false subject.
+
+
+### Grades added during the current school week
+
+The grades screen offers an optional “Додані цього тижня” filter. Its range starts on Monday and ends on the current date, capped at Friday. Thus on Tuesday it includes Monday and Tuesday only; on Saturday or Sunday it covers the completed Monday–Friday workweek. The filter uses the API's addition timestamp fields (`AddDate`, `AddedDate`, `Created`, or `CreatedAt`) kept separately from the grade's display date. Records without a valid addition date are not included in this filter.

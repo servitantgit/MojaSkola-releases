@@ -26,3 +26,8 @@ Related catalog-declared endpoints are used to resolve point categories and comm
 ## Verification limits
 
 Unit tests use synthetic response fixtures. They verify source gating, category/comment resolution, symbolic values, and behaviour labels. This does not yet prove that every optional collection is enabled or accessible for every real Librus account. Homework assignments and real-account end-to-end verification remain separate work.
+
+
+## Date semantics
+
+Each grade preserves its displayed date separately from its addition date. The “Додані цього тижня” screen filter uses only the addition date fields (`AddDate`, `AddedDate`, `Created`, `CreatedAt`) and the current Monday–Friday workweek, ending at today (or Friday on weekends).

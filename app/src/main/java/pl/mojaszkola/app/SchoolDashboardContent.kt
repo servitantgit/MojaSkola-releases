@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -17,6 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -190,12 +192,30 @@ private fun TimetableContent(
 
 @Composable
 private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
+    var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
+    val today = LocalDate.now()
+    val workWeek = currentWorkWeekRange(today)
+    val visibleGrades = if (onlyCurrentWorkWeek) filterGradesAddedInCurrentWorkWeek(grades, today) else grades
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading("Оцінки за предметами")
+        FilterChip(
+            selected = onlyCurrentWorkWeek,
+            onClick = { onlyCurrentWorkWeek = !onlyCurrentWorkWeek },
+            label = { Text("Додані цього тижня") }
+        )
+        if (onlyCurrentWorkWeek) {
+            Text(
+                "Період: ${workWeek.start.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${workWeek.end.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         if (loading) Text("Завантаження оцінок…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
-        if (!loading && grades.isEmpty() && status.isNullOrBlank()) EmptyState("Оцінок не знайдено.")
-        grades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap().forEach { (subject, items) ->
+        if (!loading && visibleGrades.isEmpty() && status.isNullOrBlank()) {
+            EmptyState(if (onlyCurrentWorkWeek) "Цього навчального тижня оцінок не додано." else "Оцінок не знайдено.")
+        }
+        visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap().forEach { (subject, items) ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

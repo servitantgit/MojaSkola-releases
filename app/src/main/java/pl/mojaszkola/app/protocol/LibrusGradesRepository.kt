@@ -15,7 +15,8 @@ import kotlinx.serialization.json.JsonPrimitive
 data class LibrusGrade(
     val id: String, val value: String, val subject: String, val category: String,
     val date: String, val semester: String, val teacher: String, val comment: String,
-    val sourceType: String = "standard"
+    val sourceType: String = "standard",
+    val addedDate: String = ""
 )
 
 @Serializable
@@ -330,6 +331,9 @@ class LibrusGradesRepository(
         val resolvedComments = commentIds.mapNotNull(comments::get).filter(String::isNotBlank).joinToString("; ")
         val comment = listOf(directComment, resolvedComments).filter(String::isNotBlank).joinToString(" · ")
         val date = normalizeAdditionalDate(item.string("Date") ?: item.string("AddDate") ?: item.string("AddedDate").orEmpty())
+        val addedDate = normalizeAdditionalDate(
+            item.string("AddDate") ?: item.string("AddedDate") ?: item.string("Created") ?: item.string("CreatedAt").orEmpty()
+        )
         val teacherValue = item["Teacher"] ?: item["AddedBy"] ?: item["Author"]
         val teacher = when (teacherValue) {
             is JsonObject -> teacherValue.personName()
@@ -341,7 +345,7 @@ class LibrusGradesRepository(
                 listOf(subject, date, rawValue, category).joinToString("|"), Charsets.UTF_8.name()
             )
         return LibrusGrade(id, rawValue, subject, category, date,
-            item.string("Semester") ?: item.string("Term").orEmpty(), teacher, comment, sourceType)
+            item.string("Semester") ?: item.string("Term").orEmpty(), teacher, comment, sourceType, addedDate)
     }
 
     private fun normalizeAdditionalDate(raw: String): String {
@@ -454,6 +458,9 @@ class LibrusGradesRepository(
         val dateRaw = item.string("Date") ?: item.string("date") ?: item.string("AddDate") ?:
             item.string("AddedDate") ?: item.string("Created") ?: item.string("CreatedAt").orEmpty()
         val date = normalizeDate(dateRaw)
+        val addedDate = normalizeDate(
+            item.string("AddDate") ?: item.string("AddedDate") ?: item.string("Created") ?: item.string("CreatedAt").orEmpty()
+        )
         val term = item["Semester"] ?: item["Term"] ?: item["Period"]
         val semester = when (term) {
             is JsonObject -> term.string("Name") ?: term.string("name") ?: term.string("Number").orEmpty()
@@ -464,7 +471,7 @@ class LibrusGradesRepository(
             val stable = listOf(subject, date, value, category).joinToString("|")
             "librus-standard-" + java.net.URLEncoder.encode(stable, Charsets.UTF_8.name())
         }
-        return LibrusGrade(id, value, subject, category, date, semester, teacher, comment)
+        return LibrusGrade(id, value, subject, category, date, semester, teacher, comment, addedDate = addedDate)
     }
 
     private fun normalizeDate(raw: String): String {
