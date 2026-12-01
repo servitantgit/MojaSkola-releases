@@ -4,12 +4,16 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.Instant
 import java.time.ZoneOffset
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
+@Serializable
 data class LibrusTimetableLesson(
     val date: String,
     val number: Int?,
@@ -26,6 +30,7 @@ data class LibrusTimetableLesson(
     val substitutionNote: String? = null
 )
 
+@Serializable
 data class LibrusTimetableWeek(
     val weekStart: String,
     val timetable: JsonObject,
@@ -46,9 +51,15 @@ sealed interface LibrusTimetableResult {
  * arrays are flattened and Subject/Teacher/Classroom references are resolved
  * through the response's Resources directory.
  */
+interface LibrusTimetableCache {
+    fun read(weekStart: String): LibrusTimetableWeek?
+    fun write(week: LibrusTimetableWeek)
+}
+
 class LibrusTimetableRepository(
     private val requestFactory: ProtocolRequestFactory,
-    private val executor: LibrusAuthenticationExecutor
+    private val executor: LibrusAuthenticationExecutor,
+    private val cache: LibrusTimetableCache? = null
 ) {
     fun load(weekStart: String): LibrusTimetableResult {
         if (!DATE_PATTERN.matches(weekStart) || runCatching { LocalDate.parse(weekStart) }.isFailure) {
@@ -67,7 +78,7 @@ class LibrusTimetableRepository(
         val response = try {
             executor.execute(request)
         } catch (_: IOException) {
-            return LibrusTimetableResult.Unavailable
+            return cachedOrUnavailable(weekStart)
         } catch (_: CatalogValidationException) {
             return LibrusTimetableResult.Unknown
         }
@@ -75,20 +86,28 @@ class LibrusTimetableRepository(
         return when {
             response.statusCode == 401 -> LibrusTimetableResult.Unauthorized
             response.statusCode == 403 -> LibrusTimetableResult.Unknown
-            response.statusCode in 500..599 -> LibrusTimetableResult.Unavailable
+            response.statusCode in 500..599 -> cachedOrUnavailable(weekStart)
             response.statusCode !in 200..299 -> LibrusTimetableResult.Unknown
             !isJson(response.contentType) -> LibrusTimetableResult.Unknown
             else -> {
                 val week = parseWeek(weekStart, response.body) ?: return LibrusTimetableResult.Unknown
                 when (val substitutions = loadSubstitutions(weekStart)) {
                     SubstitutionLoadResult.Unauthorized -> LibrusTimetableResult.Unauthorized
-                    is SubstitutionLoadResult.Records -> LibrusTimetableResult.Success(
-                        week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources))
-                    )
+                    is SubstitutionLoadResult.Records -> {
+                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources))
+                        runCatching { cache?.write(enriched) }
+                        LibrusTimetableResult.Success(enriched)
+                    }
                 }
             }
         }
     }
+
+    private fun cachedOrUnavailable(weekStart: String): LibrusTimetableResult =
+        runCatching { cache?.read(weekStart) }.getOrNull()
+            ?.takeIf { it.weekStart == weekStart }
+            ?.let(LibrusTimetableResult::Success)
+            ?: LibrusTimetableResult.Unavailable
 
     private sealed interface SubstitutionLoadResult {
         data class Records(val records: List<JsonObject>, val resources: JsonObject?) : SubstitutionLoadResult

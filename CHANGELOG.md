@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Connect timetable weeks to the encrypted Room cache. Validated, substitution-enriched weeks are restored on network I/O and HTTP 5xx failures; HTTP 401 is never hidden by cached data.
+
+## Unreleased
 
 - Added the Room-backed module cache foundation. Cache payloads are encrypted with a dedicated Android Keystore AES-GCM key before database writes; corrupt records are discarded. Network repositories and offline UI are not connected yet.
 

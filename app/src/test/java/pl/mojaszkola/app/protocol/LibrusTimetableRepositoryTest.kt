@@ -49,7 +49,8 @@ class LibrusTimetableRepositoryTest {
         status: Int = 200,
         body: String? = """{"Timetable":{"2026-11-30":[[],[{"Subject":{"Name":"Mathematics"}}]]},"Resources":{"Subjects":[]}}""",
         contentType: String? = "application/json",
-        failure: IOException? = null
+        failure: IOException? = null,
+        cache: LibrusTimetableCache? = null
     ) = LibrusTimetableRepository(factory, LibrusAuthenticationExecutor { request ->
         failure?.let { throw it }
         if (request.url.encodedPath == "/gateway/api/2.0/Timetables") {
@@ -59,7 +60,7 @@ class LibrusTimetableRepositoryTest {
             assertTrue(request.url.encodedPath.endsWith("/Substitutions"))
             LibrusAuthenticationHttpResponse(404, null, "application/json", null, request.url)
         }
-    })
+    }, cache)
 
     @Test fun requestsTheDeclaredWeekStartAndPreservesTimetableAndResources() {
         val result = repository().load("2026-11-30") as LibrusTimetableResult.Success
@@ -284,6 +285,32 @@ class LibrusTimetableRepositoryTest {
             }
         })
         assertTrue(repository.load("2026-11-30") is LibrusTimetableResult.Success)
+    }
+
+
+    @Test fun storesValidatedTimetableAndUsesItForNetworkFailures() {
+        val cache = FakeTimetableCache()
+        val fresh = repository(cache = cache).load("2026-11-30") as LibrusTimetableResult.Success
+        assertEquals(fresh.week, cache.read("2026-11-30"))
+
+        val offline = repository(failure = IOException("synthetic offline"), cache = cache)
+            .load("2026-11-30") as LibrusTimetableResult.Success
+        assertEquals(fresh.week, offline.week)
+    }
+
+    @Test fun doesNotUseCachedTimetableForUnauthorizedResponses() {
+        val cache = FakeTimetableCache().apply {
+            write(LibrusTimetableWeek("2026-11-30", kotlinx.serialization.json.buildJsonObject {
+                put("2026-11-30", kotlinx.serialization.json.buildJsonArray { })
+            }, null, emptyMap()))
+        }
+        assertEquals(LibrusTimetableResult.Unauthorized, repository(status = 401, cache = cache).load("2026-11-30"))
+    }
+
+    private class FakeTimetableCache : LibrusTimetableCache {
+        private val records = mutableMapOf<String, LibrusTimetableWeek>()
+        override fun read(weekStart: String): LibrusTimetableWeek? = records[weekStart]
+        override fun write(week: LibrusTimetableWeek) { records[week.weekStart] = week }
     }
 
 }

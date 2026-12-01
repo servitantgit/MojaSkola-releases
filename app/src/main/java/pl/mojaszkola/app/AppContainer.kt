@@ -1,6 +1,9 @@
 package pl.mojaszkola.app
 
 import android.content.Context
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
 import androidx.room.Room
 import pl.mojaszkola.app.data.AndroidKeystoreCacheCipher
 import pl.mojaszkola.app.data.EncryptedModuleCache
@@ -17,6 +20,8 @@ import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusHomeworkResult
 import pl.mojaszkola.app.protocol.LibrusGradesResult
 import pl.mojaszkola.app.protocol.LibrusTimetableRepository
+import pl.mojaszkola.app.protocol.LibrusTimetableCache
+import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusCookieJar
 import pl.mojaszkola.app.protocol.LibrusLoginClient
@@ -91,6 +96,23 @@ class AppContainer(
         }
     }
 
+    private val librusTimetableCache: LibrusTimetableCache by lazy {
+        object : LibrusTimetableCache {
+            override fun read(weekStart: String): LibrusTimetableWeek? {
+                val payload = moduleCache.read("timetable", weekStart) ?: return null
+                return runCatching { Json.decodeFromString<LibrusTimetableWeek>(payload) }
+                    .getOrElse {
+                        moduleCache.delete("timetable", weekStart)
+                        null
+                    }
+            }
+
+            override fun write(week: LibrusTimetableWeek) {
+                moduleCache.save("timetable", week.weekStart, Json.encodeToString(week))
+            }
+        }
+    }
+
     /** Loads one timetable week with the same app-scoped authenticated cookie jar. */
     fun loadLibrusTimetable(weekStart: String): LibrusTimetableResult {
         val catalog = when (val result = protocolCatalogRepository.refresh()) {
@@ -103,7 +125,7 @@ class AppContainer(
             val endpoints = ProtocolEndpointCatalog.from(catalog)
             val resolver = ProtocolUrlResolver(catalog, endpoints)
             val factory = ProtocolRequestFactory(endpoints, resolver)
-            LibrusTimetableRepository(factory, LibrusAuthenticationTransport(librusCookieJar)).load(weekStart)
+            LibrusTimetableRepository(factory, LibrusAuthenticationTransport(librusCookieJar), librusTimetableCache).load(weekStart)
         } catch (_: pl.mojaszkola.app.protocol.CatalogValidationException) {
             LibrusTimetableResult.Unknown
         }
