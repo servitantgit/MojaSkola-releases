@@ -15,8 +15,6 @@
 
 - Fix homework subject resolution by loading the global Librus `/Users` directory, matching FSC behavior for assignments whose teacher is represented only by an ID.
 
-# Changelog
-
 ## Unreleased
 - Add opt-in WorkManager refresh for the active account at 6, 12, or 24-hour intervals, constrained to connected network and non-low battery; background refresh validates the saved session and never performs a login.
 - Expose per-module cache freshness timestamps in the authenticated dashboard and add a manual Librus refresh action for profile, class, selected timetable week, grades, and homework; preserve last-known-good data on failed module requests.
