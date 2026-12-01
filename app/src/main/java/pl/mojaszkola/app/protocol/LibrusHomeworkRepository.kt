@@ -58,7 +58,7 @@ class LibrusHomeworkRepository(
             response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
             !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
-            else -> parseAssignments(response.body)?.let {
+            else -> parseAssignments(response.body, loadSubjectDirectory())?.let {
                 runCatching { cache?.write(it.first) }
                 LibrusHomeworkResult.Success(it.first, it.second)
             } ?: LibrusHomeworkResult.Unknown
@@ -69,12 +69,17 @@ class LibrusHomeworkRepository(
         runCatching { cache?.read() }.getOrNull()?.let { LibrusHomeworkResult.Success(it, it.size) }
             ?: LibrusHomeworkResult.Unavailable
 
-    private fun parseAssignments(body: String?): Pair<List<LibrusHomework>, Int>? {
+    private fun parseAssignments(
+        body: String?,
+        directorySubjects: Map<String, String>
+    ): Pair<List<LibrusHomework>, Int>? {
         if (body.isNullOrBlank()) return null
         val root = runCatching { Json.parseToJsonElement(body) }.getOrNull() ?: return null
         val collection = extractCollection(root) ?: return null
         val resources = (root as? JsonObject)?.get("Resources") as? JsonObject
-        val subjects = resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName)
+        val subjects = directorySubjects.toMutableMap().apply {
+            putAll(resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName))
+        }
         val users = resourceNames(resources, listOf("Users", "users", "Teachers"), ::personName)
         val parsed = collection.mapNotNull { element ->
             val item = element as? JsonObject ?: return@mapNotNull null
@@ -141,6 +146,29 @@ class LibrusHomeworkRepository(
         return result
     }
 
+    /** Loads the same global subject directory used by the grades repository. */
+    private fun loadSubjectDirectory(): Map<String, String> {
+        val request = runCatching { requestFactory.create(SUBJECTS_ENDPOINT_ID) }.getOrNull()
+            ?: return emptyMap()
+        val response = runCatching { executor.execute(request) }.getOrNull()
+            ?: return emptyMap()
+        if (response.statusCode !in 200..299 ||
+            !isJson(response.contentType) || response.body.isNullOrBlank()) {
+            return emptyMap()
+        }
+        val root = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull()
+            ?: return emptyMap()
+        val collection = extractCollection(root) ?: return emptyMap()
+        val result = mutableMapOf<String, String>()
+        collection.forEach { value ->
+            val item = value as? JsonObject ?: return@forEach
+            val id = item.string("Id", "id")
+            val name = subjectName(item)
+            if (id.isNotBlank() && name.isNotBlank()) result[id] = name
+        }
+        return result
+    }
+
     private fun resolveSubject(value: JsonElement?, resources: Map<String, String>): String {
         if (value is JsonPrimitive) return value.content.trim()
         val obj = value as? JsonObject ?: return ""
@@ -174,6 +202,7 @@ class LibrusHomeworkRepository(
 
     companion object {
         const val ENDPOINT_ID = "homework-assignments"
+        const val SUBJECTS_ENDPOINT_ID = "subjects"
         private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")
     }
 }

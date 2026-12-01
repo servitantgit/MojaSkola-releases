@@ -17,6 +17,7 @@ class LibrusHomeworkRepositoryTest {
           "security":{"httpsOnly":true},
           "endpoints":[
             {"id":"homework-assignments","method":"GET","baseUrlId":"gateway","path":"/HomeWorkAssignments"},
+            {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
             {"id":"homeworks-agenda","method":"GET","baseUrlId":"gateway","path":"/HomeWorks"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
@@ -31,11 +32,16 @@ class LibrusHomeworkRepositoryTest {
         body: String? = """{"HomeWorkAssignments":[]}""",
         contentType: String? = "application/json",
         failure: IOException? = null,
-        cache: LibrusHomeworkCache? = null
+        cache: LibrusHomeworkCache? = null,
+        subjectsBody: String? = """{"Subjects":[]}"""
     ) = LibrusHomeworkRepository(factory, LibrusAuthenticationExecutor { request ->
-        assertEquals("/gateway/api/2.0/HomeWorkAssignments", request.url.encodedPath)
         failure?.let { throw it }
-        LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
+        if (request.url.encodedPath == "/gateway/api/2.0/Subjects") {
+            LibrusAuthenticationHttpResponse(200, subjectsBody, "application/json", null, request.url)
+        } else {
+            assertEquals("/gateway/api/2.0/HomeWorkAssignments", request.url.encodedPath)
+            LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
+        }
     }, cache)
 
     @Test fun parsesAssignmentsAndResolvesSubjectAndTeacherResources() {
@@ -61,6 +67,21 @@ class LibrusHomeworkRepositoryTest {
         assertEquals("2026-12-03", result.items[0].date)
         assertEquals("Physics", result.items[1].subject)
         assertEquals("Jan Kowalski", result.items[1].teacher)
+    }
+
+
+    @Test fun resolvesSubjectIdsThroughTheGlobalSubjectsDirectory() {
+        val result = repository(
+            body = """{"HomeWorkAssignments":[
+                {"Id":31,"Text":"Solve exercises","Subject":{"Id":12}}
+            ]}""",
+            subjectsBody = """{"Subjects":[
+                {"Id":12,"Name":"Mathematics"},
+                {"Id":13,"Name":"History"}
+            ]}"""
+        ).load() as LibrusHomeworkResult.Success
+
+        assertEquals("Mathematics", result.items.single().subject)
     }
 
     @Test fun acceptsAlternateCollectionAndDoesNotTreatAgendaAsHomework() {
