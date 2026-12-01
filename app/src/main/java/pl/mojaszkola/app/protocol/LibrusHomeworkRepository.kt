@@ -16,7 +16,10 @@ data class LibrusHomework(
     val subject: String,
     val text: String,
     val date: String,
-    val teacher: String
+    val teacher: String,
+    val kind: String = "homework",
+    val category: String = "",
+    val time: String = ""
 )
 
 sealed interface LibrusHomeworkResult {
@@ -27,8 +30,8 @@ sealed interface LibrusHomeworkResult {
 }
 
 /**
- * Loads homework assignments only from HomeWorkAssignments. The separate
- * HomeWorks endpoint is the general agenda and is deliberately not consulted.
+ * Loads actual homework assignments and, separately, test/exam entries from
+ * the general agenda. Unrelated agenda events are never presented as homework.
  */
 interface LibrusHomeworkCache {
     fun read(): List<LibrusHomework>?
@@ -59,10 +62,90 @@ class LibrusHomeworkRepository(
             response.statusCode in 500..599 -> cachedOrUnavailable()
             response.statusCode !in 200..299 -> LibrusHomeworkResult.Unknown
             !isJson(response.contentType) -> LibrusHomeworkResult.Unknown
-            else -> parseAssignments(response.body, loadSubjectDirectory(), teacherSubjects)?.let {
-                runCatching { cache?.write(it.first) }
-                LibrusHomeworkResult.Success(it.first, it.second)
+            else -> parseAssignments(response.body, loadSubjectDirectory(), teacherSubjects)?.let { homework ->
+                val exams = loadExams()
+                val combined = (homework.first + exams).distinctBy { it.id }
+                runCatching { cache?.write(combined) }
+                LibrusHomeworkResult.Success(combined, homework.second)
             } ?: LibrusHomeworkResult.Unknown
+        }
+    }
+
+    /**
+     * Mirrors FSC: HomeWorks is a general agenda, so only entries that look
+     * like tests/exams are included. Failure of this optional feed must not
+     * discard successfully loaded homework assignments.
+     */
+    private fun loadExams(): List<LibrusHomework> {
+        val agendaRequest = runCatching { requestFactory.create(AGENDA_ENDPOINT_ID) }.getOrNull()
+            ?: return emptyList()
+        val agendaResponse = runCatching { executor.execute(agendaRequest) }.getOrNull()
+            ?: return emptyList()
+        if (agendaResponse.statusCode !in 200..299 || !isJson(agendaResponse.contentType) ||
+            agendaResponse.body.isNullOrBlank()) return emptyList()
+        val root = runCatching { Json.parseToJsonElement(agendaResponse.body!!) }.getOrNull()
+            ?: return emptyList()
+        val collection = extractCollection(root, AGENDA_COLLECTION_KEYS) ?: return emptyList()
+
+        val categories = mutableMapOf<String, String>()
+        val categoryRequest = runCatching { requestFactory.create(CATEGORIES_ENDPOINT_ID) }.getOrNull()
+        if (categoryRequest != null) {
+            val categoryResponse = runCatching { executor.execute(categoryRequest) }.getOrNull()
+            if (categoryResponse != null && categoryResponse.statusCode in 200..299 &&
+                isJson(categoryResponse.contentType) && !categoryResponse.body.isNullOrBlank()) {
+                val categoryRoot = runCatching { Json.parseToJsonElement(categoryResponse.body!!) }.getOrNull()
+                val categoryItems = categoryRoot?.let(::extractCategoryCollection).orEmpty()
+                categoryItems.forEach { value ->
+                    val item = value as? JsonObject ?: return@forEach
+                    val id = item.string("Id", "id")
+                    val name = item.string("Name", "CategoryName", "name")
+                    if (id.isNotBlank() && name.isNotBlank()) categories[id] = name
+                }
+            }
+        }
+
+        val resources = (root as? JsonObject)?.get("Resources") as? JsonObject
+        val subjects = resourceNames(resources, listOf("Subjects", "subjects"), ::subjectName)
+        return collection.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val categoryRef = item["Category"] ?: item["category"]
+            val categoryObject = categoryRef as? JsonObject
+            val categoryId = when (categoryRef) {
+                is JsonPrimitive -> categoryRef.content
+                is JsonObject -> categoryRef.string("Id", "id")
+                else -> ""
+            }
+            val categoryName = categoryObject?.string("Name", "CategoryName", "name")
+                .orEmpty().ifBlank { categories[categoryId].orEmpty() }
+                .ifBlank { (categoryRef as? JsonPrimitive)?.content?.takeIf { it.toLongOrNull() == null }.orEmpty() }
+            val searchable = listOf(
+                categoryName, item.string("Content", "content", "Title", "title", "Name", "name",
+                    "Description", "description", "Text", "text")
+            ).joinToString(" ").lowercase(Locale.ROOT)
+            if (!EXAM_KEYWORDS.containsMatchIn(searchable)) return@mapNotNull null
+
+            val text = item.string("Content", "content", "Text", "text", "Title", "title",
+                "Name", "name", "Description", "description", "Topic", "topic")
+            val subject = resolveSubject(item["Subject"] ?: item["subject"], subjects)
+                .ifBlank { item.string("SubjectName", "subjectName") }
+            if (text.isBlank() && subject.isBlank()) return@mapNotNull null
+            val date = item.string("Date", "date", "Day", "day").take(10)
+            val id = item.string("Id", "id").takeIf(String::isNotBlank)?.let { "librus-ex-$it" }
+                ?: "librus-ex-" + URLEncoder.encode(
+                    listOf(subject, text, date, categoryName).joinToString("|"), Charsets.UTF_8.name()
+                )
+            val time = item.string("TimeFrom", "Time", "time").take(5)
+            LibrusHomework(id, subject, text, date, "", kind = "exam", category = categoryName, time = time)
+        }.distinctBy { it.id }
+    }
+
+    private fun extractCategoryCollection(root: JsonElement): List<JsonElement>? {
+        if (root is JsonArray) return root
+        val obj = root as? JsonObject ?: return null
+        return when (val value = obj["Categories"] ?: (obj["Resources"] as? JsonObject)?.get("Categories")) {
+            is JsonArray -> value.toList()
+            is JsonObject -> value.values.toList()
+            else -> null
         }
     }
 
@@ -113,11 +196,11 @@ class LibrusHomeworkRepository(
         return parsed.distinctBy { it.id } to collection.size
     }
 
-    private fun extractCollection(root: JsonElement): List<JsonElement>? {
+    private fun extractCollection(root: JsonElement, keys: List<String> = COLLECTION_KEYS): List<JsonElement>? {
         if (root is JsonArray) return root
         val obj = root as? JsonObject ?: return null
         for (source in listOfNotNull(obj, obj["Resources"] as? JsonObject)) {
-            for (key in COLLECTION_KEYS) {
+            for (key in keys) {
                 when (val value = source[key]) {
                     is JsonArray -> return value
                     is JsonObject -> {
@@ -301,6 +384,13 @@ class LibrusHomeworkRepository(
         const val ENDPOINT_ID = "homework-assignments"
         const val SUBJECTS_ENDPOINT_ID = "subjects"
         const val USERS_ENDPOINT_ID = "users"
+        const val AGENDA_ENDPOINT_ID = "homeworks-agenda"
+        const val CATEGORIES_ENDPOINT_ID = "homeworks-categories"
+        private val EXAM_KEYWORDS = Regex(
+            "sprawdzian|kartk[oó]w|egzamin|test|kontrol|dyktand|диктант|контрол|екзамен|exam",
+            RegexOption.IGNORE_CASE
+        )
         private val COLLECTION_KEYS = listOf("HomeWorkAssignments", "homeWorkAssignments", "Items")
+        private val AGENDA_COLLECTION_KEYS = listOf("HomeWorks", "homeWorks", "Items")
     }
 }

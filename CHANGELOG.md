@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.4] - 2026-12-01
+
+- Combine homework and tests in one dashboard destination with an internal switcher; read test/exam entries from the Librus general agenda using FSC-aligned filtering.
+- Show current and future homework/tests first, sorted newest-date-first, with past items collapsed and expandable.
+- Bump Android `versionName` to `0.1.4` and `versionCode` to `5`.
+
 ## [0.1.3] - 2026-12-01
 
 - Use the supplied open-book, checkmark, and yellow-bookmark artwork as the Android launcher icon.

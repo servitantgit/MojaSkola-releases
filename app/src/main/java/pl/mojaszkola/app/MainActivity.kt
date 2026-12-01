@@ -700,7 +700,7 @@ private suspend fun loadHomework(
         when (val result = onLoadHomework(teacherSubjects)) {
             is LibrusHomeworkResult.Success -> {
                 onHomework(result.items)
-                onStatus(if (result.items.isEmpty()) "Домашніх завдань не знайдено." else "")
+                onStatus(if (result.items.isEmpty()) "Домашніх завдань і контрольних не знайдено." else "")
             }
             LibrusHomeworkResult.Unauthorized -> {
                 onUnauthorized()

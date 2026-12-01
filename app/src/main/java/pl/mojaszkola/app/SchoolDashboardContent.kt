@@ -164,7 +164,8 @@ private fun OverviewContent(
         SummaryCard("Розклад", timetable?.days?.values?.sumOf { it.size }?.toString() ?: "—",
             "уроків у вибраному тижні") { onOpenTab(1) }
         SummaryCard("Оцінки", grades.size.toString(), "отриманих записів") { onOpenTab(2) }
-        SummaryCard("Домашні завдання", homework.size.toString(), "записів у списку") { onOpenTab(3) }
+        val homeworkOnly = homework.filter { it.kind == "homework" }
+        SummaryCard("Домашні завдання", homeworkOnly.size.toString(), "записів у списку") { onOpenTab(3) }
         SectionHeading("Останні оцінки")
         if (grades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
         else grades.take(4).forEach { grade ->
@@ -181,8 +182,9 @@ private fun OverviewContent(
             }
         }
         SectionHeading("Найближчі завдання")
-        if (homework.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
-        else homework.sortedBy { it.date.ifBlank { "9999" } }.take(3).forEach { item ->
+        val upcomingHomework = splitHomeworkItems(homeworkOnly).currentAndFuture.sortedBy { it.date.ifBlank { "9999" } }
+        if (upcomingHomework.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
+        else upcomingHomework.take(3).forEach { item ->
             Card(Modifier.fillMaxWidth().clickable { onOpenTab(3) }) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.Medium)
@@ -329,22 +331,53 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
 
 @Composable
 private fun HomeworkContent(items: List<LibrusHomework>, loading: Boolean, status: String?) {
+    var selectedKind by remember { mutableStateOf("homework") }
+    var showPast by remember(selectedKind) { mutableStateOf(false) }
+    val selectedItems = items.filter { it.kind == selectedKind }
+    val sections = splitHomeworkItems(selectedItems)
+    val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeading("Домашні завдання")
-        if (loading) Text("Завантаження завдань…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        SectionHeading("Домашні та контрольні")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = selectedKind == "homework", onClick = { selectedKind = "homework" },
+                label = { Text("Домашні (${items.count { it.kind == "homework" }})") })
+            FilterChip(selected = selectedKind == "exam", onClick = { selectedKind = "exam" },
+                label = { Text("Контрольні (${items.count { it.kind == "exam" }})") })
+        }
+        Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (loading) Text("Завантаження…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
-        if (!loading && items.isEmpty() && status.isNullOrBlank()) EmptyState("Домашніх завдань не знайдено.")
-        items.sortedBy { it.date.ifBlank { "9999" } }.forEach { item ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    }
-                    Text(item.text, style = MaterialTheme.typography.bodyMedium)
-                    if (item.teacher.isNotBlank()) Text("Учитель: ${item.teacher}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        if (!loading && selectedItems.isEmpty() && status.isNullOrBlank()) {
+            EmptyState(if (selectedKind == "homework") "Домашніх завдань не знайдено." else "Контрольних не знайдено.")
+        }
+        sections.currentAndFuture.forEach { item -> HomeworkItemCard(item) }
+        if (sections.past.isNotEmpty()) {
+            TextButton(onClick = { showPast = !showPast }, modifier = Modifier.fillMaxWidth()) {
+                Text(if (showPast) "Згорнути минулі (${sections.past.size})"
+                    else "Показати минулі (${sections.past.size})")
             }
+            if (showPast) sections.past.forEach { item -> HomeworkItemCard(item, past = true) }
+        }
+    }
+}
+
+@Composable
+private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelMedium,
+                    color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
+            }
+            Text(item.text, style = MaterialTheme.typography.bodyMedium)
+            if (item.kind == "exam" && (item.category.isNotBlank() || item.time.isNotBlank())) {
+                Text(listOf(item.category, item.time).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (item.teacher.isNotBlank()) Text("Учитель: ${item.teacher}", style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

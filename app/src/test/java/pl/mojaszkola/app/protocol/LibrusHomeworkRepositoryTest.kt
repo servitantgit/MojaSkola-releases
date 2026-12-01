@@ -20,7 +20,8 @@ class LibrusHomeworkRepositoryTest {
             {"id":"homework-assignments","method":"GET","baseUrlId":"gateway","path":"/HomeWorkAssignments"},
             {"id":"subjects","method":"GET","baseUrlId":"gateway","path":"/Subjects"},
             {"id":"users","method":"GET","baseUrlId":"gateway","path":"/Users"},
-            {"id":"homeworks-agenda","method":"GET","baseUrlId":"gateway","path":"/HomeWorks"}
+            {"id":"homeworks-agenda","method":"GET","baseUrlId":"gateway","path":"/HomeWorks"},
+            {"id":"homeworks-categories","method":"GET","baseUrlId":"gateway","path":"/HomeWorks/Categories"}
           ],
           "compatibility":{"engineApiLevel":1,"catalogExecutable":false,"arbitraryRemoteCode":false}
         }
@@ -36,13 +37,19 @@ class LibrusHomeworkRepositoryTest {
         failure: IOException? = null,
         cache: LibrusHomeworkCache? = null,
         subjectsBody: String? = """{"Subjects":[]}""",
-        usersBody: String? = """{"Users":[]}"""
+        usersBody: String? = """{"Users":[]}""",
+        agendaBody: String? = """{"HomeWorks":[]}""",
+        categoriesBody: String? = """{"Categories":[]}"""
     ) = LibrusHomeworkRepository(factory, LibrusAuthenticationExecutor { request ->
         failure?.let { throw it }
         if (request.url.encodedPath == "/gateway/api/2.0/Subjects") {
             LibrusAuthenticationHttpResponse(200, subjectsBody, "application/json", null, request.url)
         } else if (request.url.encodedPath == "/gateway/api/2.0/Users") {
             LibrusAuthenticationHttpResponse(200, usersBody, "application/json", null, request.url)
+        } else if (request.url.encodedPath == "/gateway/api/2.0/HomeWorks") {
+            LibrusAuthenticationHttpResponse(200, agendaBody, "application/json", null, request.url)
+        } else if (request.url.encodedPath == "/gateway/api/2.0/HomeWorks/Categories") {
+            LibrusAuthenticationHttpResponse(200, categoriesBody, "application/json", null, request.url)
         } else {
             assertEquals("/gateway/api/2.0/HomeWorkAssignments", request.url.encodedPath)
             LibrusAuthenticationHttpResponse(status, body, contentType, null, request.url)
@@ -74,6 +81,30 @@ class LibrusHomeworkRepositoryTest {
         assertEquals("Jan Kowalski", result.items[1].teacher)
     }
 
+
+    @Test fun importsOnlyTestAndExamEntriesFromTheGeneralAgenda() {
+        val result = repository(
+            body = """{"HomeWorkAssignments":[{"Id":70,"Text":"Homework","DueDate":"2026-12-03"}]}""",
+            agendaBody = """{"HomeWorks":[
+                {"Id":81,"Content":"Chapter 4 test","Date":"2026-12-08","Subject":{"Name":"Biology"},
+                 "Category":{"Id":5},"TimeFrom":"09:45:00"},
+                {"Id":82,"Content":"School trip","Date":"2026-12-09","Category":{"Id":6}},
+                {"Id":83,"Content":"Kartkówka","Date":"2026-12-10","SubjectName":"Mathematics",
+                 "Category":{"Id":5}}
+            ]}""",
+            categoriesBody = """{"Categories":[
+                {"Id":5,"Name":"Sprawdzian"},
+                {"Id":6,"Name":"Wycieczka"}
+            ]}"""
+        ).load() as LibrusHomeworkResult.Success
+
+        assertEquals(1, result.sourceCount)
+        assertEquals(listOf("librus-hw-70", "librus-ex-81", "librus-ex-83"), result.items.map { it.id })
+        assertEquals(listOf("homework", "exam", "exam"), result.items.map { it.kind })
+        assertEquals("Sprawdzian", result.items[1].category)
+        assertEquals("09:45", result.items[1].time)
+        assertEquals("Biology", result.items[1].subject)
+    }
 
     @Test fun resolvesSubjectIdsThroughTheGlobalSubjectsDirectory() {
         val result = repository(
