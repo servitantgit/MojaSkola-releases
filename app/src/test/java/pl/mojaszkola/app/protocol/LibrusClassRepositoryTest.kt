@@ -78,7 +78,7 @@ class LibrusClassRepositoryTest {
     @Test fun classCacheDoesNotMaskUnauthorizedOrMalformedResponses() {
         val cache = object : LibrusClassCache {
             override fun read() = LibrusClassMetadata(
-                kotlinx.serialization.json.buildJsonObject { put("Id", 7) }
+                kotlinx.serialization.json.buildJsonObject { put("Id", kotlinx.serialization.json.JsonPrimitive(7)) }
             )
             override fun write(metadata: LibrusClassMetadata) = Unit
         }

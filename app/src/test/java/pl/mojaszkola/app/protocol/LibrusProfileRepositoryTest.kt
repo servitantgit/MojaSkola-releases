@@ -115,8 +115,8 @@ class LibrusProfileRepositoryTest {
 
     @Test fun profileCacheDoesNotMaskUnauthorizedOrMalformedResponses() {
         val cached = LibrusProfile(
-            kotlinx.serialization.json.buildJsonObject { put("Id", 1) },
-            kotlinx.serialization.json.buildJsonObject { put("FirstName", "Cached") },
+            kotlinx.serialization.json.buildJsonObject { put("Id", kotlinx.serialization.json.JsonPrimitive(1)) },
+            kotlinx.serialization.json.buildJsonObject { put("FirstName", kotlinx.serialization.json.JsonPrimitive("Cached")) },
             null, kotlinx.serialization.json.JsonPrimitive(false), "Cached"
         )
         val cache = object : LibrusProfileCache {
