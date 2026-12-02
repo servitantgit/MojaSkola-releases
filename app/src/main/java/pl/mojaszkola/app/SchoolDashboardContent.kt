@@ -91,6 +91,8 @@ private fun AccountSettingsContent(
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     autoRefreshHours: Int,
+    refreshOnAccountSwitch: Boolean,
+    onRefreshOnAccountSwitchChange: (Boolean) -> Unit,
     onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit
 ) {
