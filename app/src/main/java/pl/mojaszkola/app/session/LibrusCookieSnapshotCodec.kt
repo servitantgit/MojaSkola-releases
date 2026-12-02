@@ -93,7 +93,7 @@ class LibrusCookieSnapshotCodec {
             require(name.matches(Regex("[A-Za-z0-9!#\\$%&'*+.^_`|~-]+")))
             if (!item.requiredBoolean("persistent")) "$name:session"
             else {
-                val remainingSeconds = (item.requiredLong("expiresAt") - nowMillis) / 1_000L
+                val remainingSeconds = Math.floorDiv(item.requiredLong("expiresAt") - nowMillis, 1_000L)
                 "$name:${if (remainingSeconds >= 0) "+" else ""}${remainingSeconds}s"
             }
         }.joinToString(",").ifBlank { "no_cookies" }
