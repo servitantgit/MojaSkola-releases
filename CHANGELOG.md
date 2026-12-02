@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- When a saved account has no usable session, open its reauthentication form instead of leaving the account switch appearing unresponsive; preserve the previous account and its dashboard.
+- Preserve the saved child display name when reauthenticating with the same login, and log safe categories for missing, incomplete, or unreadable encrypted session snapshots.
+
 - Restore a child's saved Librus session before changing the active account; if restore fails, keep the previous account and dashboard active.
 - Show distinct account-switch messages for missing sessions, expired sessions, and unavailable protocol catalogs; log only the non-sensitive restore result category.
 
