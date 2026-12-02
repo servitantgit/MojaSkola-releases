@@ -2,7 +2,7 @@ name: Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/session-cookie-repersist]
     tags: ["v*"]
   pull_request:
     branches: [main]
