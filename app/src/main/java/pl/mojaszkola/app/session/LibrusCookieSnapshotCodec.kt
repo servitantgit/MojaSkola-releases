@@ -52,7 +52,7 @@ class LibrusCookieSnapshotCodec {
             ?: throw IllegalArgumentException("Session snapshot cookies are missing")
         require(entries.size <= MAX_COOKIES) { "Too many cookies in session snapshot" }
 
-        return entries.map { element ->
+        return entries.mapNotNull { element ->
             val item = element.jsonObject
             val name = item.requiredString("name")
             val value = item.requiredString("value")
@@ -68,9 +68,7 @@ class LibrusCookieSnapshotCodec {
             require(value.length <= MAX_FIELD_CHARS)
             require(domain == "librus.pl" || domain.endsWith(".librus.pl"))
             require(path.startsWith("/") && path.length <= MAX_FIELD_CHARS)
-            if (expiresAt != null) {
-                require(expiresAt > nowMillis) { "Session cookie has expired" }
-            }
+            if (expiresAt != null && expiresAt <= nowMillis) return@mapNotNull null
 
             Cookie.Builder().name(name).value(value).apply {
                 if (hostOnly) hostOnlyDomain(domain) else domain(domain)

@@ -30,7 +30,7 @@ The login client and transport do not persist credentials or cookies directly. `
 
 ## Cookie snapshot format and restoration
 
-`LibrusCookieSnapshotCodec` encodes a version-1 JSON snapshot containing only cookie name/value, domain, host-only flag, path, Secure, HttpOnly, persistence, and expiry for persistent cookies. It caps snapshots at 100 cookies and 64 KiB, rejects unknown versions, malformed required fields, non-Librus domains, invalid paths, and expired persistent cookies. Session cookies remain session cookies when reconstructed; persistent cookies retain their expiry.
+`LibrusCookieSnapshotCodec` encodes a version-1 JSON snapshot containing only cookie name/value, domain, host-only flag, path, Secure, HttpOnly, persistence, and expiry for persistent cookies. It caps snapshots at 100 cookies and 64 KiB, rejects unknown versions, malformed required fields, non-Librus domains, and invalid paths. Expired persistent cookies are omitted individually, so an expired short-lived OAuth cookie does not discard the still-valid companion session cookies needed by `/refreshToken`. Session cookies remain session cookies when reconstructed; persistent cookies retain their expiry.
 
 The codec produces plaintext and must be passed to `EncryptedSessionStore`, never written directly to disk. `LibrusCookieJar.snapshotCookies()` returns a defensive copy. `restoreCookies()` validates the entire candidate collection before replacing the live jar, so a bad cookie cannot partially mutate an existing session. OkHttp continues to enforce host-only/domain, path, expiry, and Secure matching when cookies are sent.
 

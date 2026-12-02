@@ -40,19 +40,20 @@ class LibrusCookieSnapshotCodecTest {
     }
 
     @Test
-    fun rejectsExpiredPersistentCookie() {
+    fun skipsExpiredPersistentCookieAndPreservesSessionCookies() {
+        val now = 1_000_000L
         val snapshot = codec.encode(
             listOf(
-                Cookie.Builder().name("expired").value("x").domain("librus.pl")
-                    .expiresAt(System.currentTimeMillis() + 60_000).build()
+                Cookie.Builder().name("oauth_token").value("short-lived").domain("librus.pl")
+                    .expiresAt(now + 1_000).build(),
+                Cookie.Builder().name("DZIENNIKSID").value("session-a").domain("librus.pl").build(),
+                Cookie.Builder().name("SDZIENNIKSID").value("session-b").domain("librus.pl").build()
             )
         )
 
-        val error = runCatching {
-            codec.decode(snapshot, nowMillis = System.currentTimeMillis() + 120_000)
-        }.exceptionOrNull()
+        val restored = codec.decode(snapshot, nowMillis = now + 2_000)
 
-        assertTrue(error is IllegalArgumentException)
+        assertEquals(setOf("DZIENNIKSID", "SDZIENNIKSID"), restored.map { it.name }.toSet())
     }
 
     @Test
