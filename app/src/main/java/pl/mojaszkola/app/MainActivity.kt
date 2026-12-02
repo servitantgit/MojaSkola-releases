@@ -768,10 +768,12 @@ private fun MojaSzkolaApp(
                 val nextIndex = reauthIndex + 1
                 if (nextIndex >= reauthQueue.size) {
                     reauthQueue = emptyList()
-                    val snapshot = onAccountSnapshot()
-                    accounts = snapshot.accounts
-                    val remaining = snapshot.accounts.count { it.requiresLogin }
-                    restoredStatus = "Повторний вхід пропущено. Акаунтів, які ще потребують входу: $remaining. Локальні дані збережено."
+                    scope.launch {
+                        val snapshot = onAccountSnapshot()
+                        accounts = snapshot.accounts
+                        val remaining = snapshot.accounts.count { it.requiresLogin }
+                        restoredStatus = "Повторний вхід пропущено. Акаунтів, які ще потребують входу: $remaining. Локальні дані збережено."
+                    }
                 } else {
                     reauthIndex = nextIndex
                 }
