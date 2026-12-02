@@ -602,16 +602,16 @@ class AppContainer(
         val id = LibrusAccountId.fromValue(accountId)
         val accountLabel = librusAccountRegistry.snapshot().accounts
             .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
-        fun record(module: String, code: String) {
-            diagnostics?.add(SyncDiagnosticCatalog.create(accountLabel, module, code))
+        fun record(module: String, code: String, detail: String? = null) {
+            diagnostics?.add(SyncDiagnosticCatalog.create(accountLabel, module, code, detail))
         }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
-            record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED)
+            record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
             return AccountSyncOutcome.NeedsLogin
         }
-        fun markRequiresLogin(module: String): AccountSyncOutcome {
+        fun markRequiresLogin(module: String, detail: String? = null): AccountSyncOutcome {
             librusAccountRegistry.markRequiresLogin(accountId)
-            record(module, SyncDiagnosticCodes.SESSION_EXPIRED)
+            record(module, SyncDiagnosticCodes.SESSION_EXPIRED, detail)
             return AccountSyncOutcome.NeedsLogin
         }
         // A 401 from an individual data feed is not proof that the whole Librus
@@ -631,9 +631,13 @@ class AppContainer(
                     skipSessionRefresh = true
                 )
             }
+            val persistence = accountRuntime(id).persistence
+            val cookieSummary = persistence.describeStoredSnapshot()
             return when (accountCoordinator(id).restoreAndValidateSession()) {
-                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
-                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> markRequiresLogin(module)
+                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired ->
+                    markRequiresLogin(module, "reason=refresh_not_refreshed; me=401; cookies=$cookieSummary")
+                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession ->
+                    markRequiresLogin(module, "reason=restore_${persistence.lastRestoreOutcome.name.lowercase()}; cookies=${persistence.lastRestoreCookieSummary ?: "missing"}")
                 pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
                 pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> {
                     record(module, SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
@@ -650,7 +654,10 @@ class AppContainer(
         when (accountCoordinator(id).restoreSession()) {
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> Unit
             pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> return markRequiresLogin("Авторизація")
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> {
+                val persistence = accountRuntime(id).persistence
+                return markRequiresLogin("Авторизація", "reason=restore_${persistence.lastRestoreOutcome.name.lowercase()}; cookies=${persistence.lastRestoreCookieSummary ?: "missing"}")
+            }
             pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable,
             pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable -> {
                 record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
@@ -670,10 +677,15 @@ class AppContainer(
                     record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
                     return AccountSyncOutcome.Unavailable
                 }
-                LibrusSessionRefreshResult.NotRefreshed -> when (accountCoordinator(id).restoreAndValidateSession()) {
+                LibrusSessionRefreshResult.NotRefreshed -> {
+                    val persistence = accountRuntime(id).persistence
+                    val cookieSummary = persistence.describeStoredSnapshot()
+                    when (accountCoordinator(id).restoreAndValidateSession()) {
                     pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> Unit
-                    pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
-                    pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> return markRequiresLogin("Авторизація")
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired ->
+                        return markRequiresLogin("Авторизація", "reason=refresh_not_refreshed; me=401; cookies=$cookieSummary")
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession ->
+                        return markRequiresLogin("Авторизація", "reason=refresh_not_refreshed; restore=${persistence.lastRestoreOutcome.name.lowercase()}")
                     pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
                     pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> {
                         record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
@@ -683,6 +695,7 @@ class AppContainer(
                     pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> {
                         record("Авторизація", SyncDiagnosticCodes.INVALID_RESPONSE)
                         return AccountSyncOutcome.Unavailable
+                    }
                     }
                 }
             }
