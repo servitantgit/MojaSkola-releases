@@ -686,6 +686,29 @@ private fun MojaSzkolaApp(
                                     login = ""
                                     password = ""
                                     addingAccount = false
+
+                                    val nextAccountId = snapshot.activeAccountId
+                                    if (nextAccountId != null) {
+                                        val restoreResult = onSelectAccount(nextAccountId)
+                                        if (restoreResult.isUsableForAccountSwitch()) {
+                                            authenticated = true
+                                            val cached = onLoadCachedDashboard(nextAccountId, weekStart)
+                                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                            timetable = cached.timetable
+                                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                            grades = cached.grades.orEmpty()
+                                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                            homework = cached.homework.orEmpty()
+                                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                            restoredLocally = true
+                                            restoredStatus = "Попередній обліковий запис видалено. Відкрито локальні дані наступного."
+                                            dashboardFreshness = onDashboardFreshness(weekStart)
+                                        } else {
+                                            addingAccount = true
+                                            errorMessage = "Обліковий запис видалено. Для наступного облікового запису потрібно увійти повторно."
+                                        }
+                                    }
                                 }
                             } finally {
                                 loading = false
