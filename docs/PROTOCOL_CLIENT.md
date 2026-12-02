@@ -87,3 +87,8 @@ After a successful login or a restored session that has been validated by the pr
 ## Session cookie snapshot refresh
 
 The in-memory `LibrusCookieJar` compares the required `DZIENNIKSID` and `SDZIENNIKSID` cookie state before and after each trusted Librus response. A change is detected by cookie identity (name, domain, path) and value, host-only flag, expiry, Secure, and HttpOnly attributes. The jar notifies its account-scoped `LibrusSessionPersistence` listener once per response, after releasing the jar monitor. The persistence service writes an encrypted snapshot only when both required cookies still match the known trusted gateway. Identical session cookies, unrelated cookies, and ordinary successful responses do not cause writes. Restoring a snapshot establishes the gateway for subsequent change-driven updates; restoring cookies itself does not trigger a write. A validation HTTP 401 still clears the session, while network, ambiguous, and HTTP 5xx validation outcomes preserve the snapshot. Module cache behavior is unchanged.
+
+
+## Account logout and removal
+
+The **Log out** action clears the selected account's cookie jar and encrypted session snapshot only. It retains the account registry entry and that account's offline module cache. **Remove account** is a separate, explicitly confirmed action that also clears the account-scoped module cache and removes the registry entry. Operations are isolated to the selected account. A fresh local installation uses the ordinary Librus login flow; no session migration is required.

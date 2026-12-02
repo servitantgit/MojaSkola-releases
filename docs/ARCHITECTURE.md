@@ -184,3 +184,8 @@ The account registry stores only a hashed login reference and display label; an 
 ### Session cookie snapshot refresh
 
 The account-scoped cookie jar detects changes to the required Librus session cookies and signals its matching persistence service once per response. The encrypted snapshot is refreshed only when the complete pair still matches the trusted gateway; unrelated responses and unchanged cookies do not write storage. Cookie change notifications run after the jar lock is released. Confirmed session-validation HTTP 401 continues to clear the session, while transient or ambiguous validation failures preserve it. This mechanism does not change module caches or account-switch network behavior.
+
+
+## Account logout and removal
+
+Logging out of a saved account clears only that account's in-memory cookies and encrypted session snapshot. Its account-registry entry and account-scoped offline cache remain, so the user can sign in again without recreating the account. The separate **Remove account** action clears that account's session, offline module cache, and registry entry. Removing the active account selects the next remaining registry entry; removing another account does not change the active selection. Both operations are scoped to one account and do not affect other accounts. A fresh local installation uses the ordinary Librus sign-in flow; no local session migration is performed.
