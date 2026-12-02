@@ -35,6 +35,17 @@ class LibrusSessionPersistence(
     fun restoreSession(gatewayUrl: HttpUrl): Boolean {
         return try {
             val snapshot = store.load() ?: run {
+                // The application-scoped account runtime can still hold a valid session
+                // after an Activity recreation or a failed snapshot write.
+                if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
+                    try {
+                        persistEstablishedSession(gatewayUrl)
+                        logWarning("Session snapshot recovered from in-memory account session")
+                    } catch (error: Exception) {
+                        logWarning("Session snapshot recovery write failed: " + error::class.simpleName)
+                    }
+                    return true
+                }
                 logWarning("Session snapshot missing")
                 return false
             }

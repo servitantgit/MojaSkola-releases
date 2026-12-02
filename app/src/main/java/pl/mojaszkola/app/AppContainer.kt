@@ -308,7 +308,14 @@ class AppContainer(
         val runtime = accountRuntime(accountId)
         val gatewayUrl = runCatching { factory.create(LibrusSessionValidator.ME_ENDPOINT_ID).url }.getOrNull()
         return LibrusAuthenticationTransport(runtime.cookieJar, onResponse = {
-            gatewayUrl?.let { url -> runCatching { runtime.persistence.persistIfEstablishedSession(url) } }
+            gatewayUrl?.let { url ->
+                try {
+                    runtime.persistence.persistIfEstablishedSession(url)
+                } catch (error: Exception) {
+                    Log.e("MojaSzkolaAuth", "Account session snapshot write failed: ${error::class.simpleName}")
+                    throw error
+                }
+            }
         })
     }
 

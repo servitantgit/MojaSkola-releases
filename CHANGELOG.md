@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Prevent orientation and screen-size changes from recreating the launcher Activity and resetting the authenticated Compose state; recover a missing encrypted snapshot from that account's still-valid in-memory cookies; surface session snapshot write failures instead of silently ignoring them.
+
 - Expose Librus login and password fields to Android Autofill and commit the form after successful authentication so the configured password manager can offer to save and later fill credentials.
 
 - When a saved account has no usable session, open its reauthentication form instead of leaving the account switch appearing unresponsive; preserve the previous account and its dashboard.

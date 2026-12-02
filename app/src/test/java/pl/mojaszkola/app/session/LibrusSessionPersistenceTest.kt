@@ -37,6 +37,19 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun recoversMissingSnapshotFromCompleteInMemoryAccountSession() {
+        val store = memoryStore()
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+
+        assertTrue(persistence.restoreSession(gateway))
+
+        jar.clear()
+        assertTrue(persistence.restoreSession(gateway))
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+    }
+
+    @Test
     fun persistsRotatedSessionCookiesAfterAuthenticatedResponses() {
         val store = memoryStore()
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }

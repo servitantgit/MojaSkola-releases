@@ -59,7 +59,7 @@ class LibrusAuthenticationTransport internal constructor(
 
         while (true) {
             client.newCall(currentRequest).execute().use { response ->
-                runCatching { onResponse?.invoke() }
+                onResponse?.invoke()
                 val location = response.header("Location")
                 val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
 
