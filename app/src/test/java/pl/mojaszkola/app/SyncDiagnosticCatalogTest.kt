@@ -14,6 +14,18 @@ class SyncDiagnosticCatalogTest {
     }
 
     @Test
+    fun detailIsAppendedToTechnicalDetails() {
+        val diagnostic = SyncDiagnosticCatalog.create("Дитина", "Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
+        assertEquals("AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії; reason=flag_already_set", diagnostic.technicalDetails)
+    }
+
+    @Test
+    fun omittingDetailPreservesExistingTechnicalDetails() {
+        val diagnostic = SyncDiagnosticCatalog.create("Дитина", "Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED)
+        assertEquals("AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії", diagnostic.technicalDetails)
+    }
+
+    @Test
     fun unavailableAndUnknownHaveDifferentStableCodes() {
         val unavailable = SyncDiagnosticCatalog.create("Дитина", "Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
         val unknown = SyncDiagnosticCatalog.create("Дитина", "Розклад", SyncDiagnosticCodes.INVALID_RESPONSE)
