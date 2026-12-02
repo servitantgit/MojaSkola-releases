@@ -179,3 +179,8 @@ The login form exposes the Librus username and password fields through Compose A
 ### Reauthentication for an account without a saved session
 
 The account registry stores only a hashed login reference and display label; an entry does not imply that an encrypted cookie snapshot exists. If account switching finds no restorable session or confirms expiry, the UI opens the credential form for that account while retaining the previously active account. Cancelling returns to the previous account. Reauthenticating with the same login refreshes its existing registry entry without erasing its display label. Session persistence diagnostics report only whether the snapshot is missing, incomplete, or unreadable; they never log snapshot contents or cookie values.
+
+
+### Session cookie snapshot refresh
+
+The account-scoped cookie jar detects changes to the required Librus session cookies and signals its matching persistence service once per response. The encrypted snapshot is refreshed only when the complete pair still matches the trusted gateway; unrelated responses and unchanged cookies do not write storage. Cookie change notifications run after the jar lock is released. Confirmed session-validation HTTP 401 continues to clear the session, while transient or ambiguous validation failures preserve it. This mechanism does not change module caches or account-switch network behavior.
