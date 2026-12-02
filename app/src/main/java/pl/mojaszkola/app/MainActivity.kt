@@ -1,6 +1,7 @@
 package pl.mojaszkola.app
 
 import android.os.Bundle
+import android.view.autofill.AutofillManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -171,6 +176,7 @@ private fun MojaSzkolaApp(
     onSetAutoRefreshHours: suspend (Int) -> Unit,
     onLogin: suspend (String, String) -> Unit
 ) {
+    val autofillManager = LocalContext.current.getSystemService(AutofillManager::class.java)
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -506,7 +512,7 @@ private fun MojaSzkolaApp(
                     OutlinedTextField(
                         value = login,
                         onValueChange = { login = it; errorMessage = null },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
                         label = { Text("Логін Librus") },
                         singleLine = true,
                         enabled = !loading && !restoreChecking,
@@ -516,7 +522,7 @@ private fun MojaSzkolaApp(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it; errorMessage = null },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                         label = { Text("Пароль") },
                         singleLine = true,
                         enabled = !loading,
@@ -538,6 +544,8 @@ private fun MojaSzkolaApp(
                                 scope.launch {
                                     try {
                                         onLogin(login.trim(), password)
+                                        // Ask Android Autofill to save credentials only after successful authentication.
+                                        autofillManager?.commit()
                                         val snapshot = onAccountSnapshot()
                                         accounts = snapshot.accounts
                                         activeAccountId = snapshot.activeAccountId
