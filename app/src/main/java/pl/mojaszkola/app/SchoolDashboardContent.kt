@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,9 +44,11 @@ import androidx.compose.ui.unit.dp
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.delay
 import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
@@ -179,6 +182,16 @@ private fun OverviewContent(
 ) {
     val today = LocalDate.now()
     val todayLessons = timetable?.days?.get(today.toString()).orEmpty()
+    var currentTime by remember { mutableStateOf(LocalTime.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            currentTime = LocalTime.now()
+        }
+    }
+    val lessonProgress = remember(todayLessons, currentTime) {
+        calculateTodayLessonProgress(todayLessons, currentTime)
+    }
     val substitutions = timetable?.days?.values?.flatten().orEmpty().count { it.substitution }
     val homeworkOnly = homework.filter { it.kind == "homework" }
     val upcoming = splitHomeworkItems(homeworkOnly).currentAndFuture.sortedBy { it.date.ifBlank { "9999" } }
@@ -212,12 +225,33 @@ private fun OverviewContent(
                 Text("ПЛАН НА СЬОГОДНІ", color = Color(0xFFE2E6FF),
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    if (todayLessons.isEmpty()) "Твій день починається тут" else "Попереду ${todayLessons.size} уроків",
+                    when {
+                        todayLessons.isEmpty() -> "Твій день починається тут"
+                        lessonProgress.scheduledCount == 0 -> "Сьогодні занять немає"
+                        lessonProgress.inProgress != null && lessonProgress.upcoming.isNotEmpty() ->
+                            "Зараз урок · попереду ${lessonProgress.upcoming.size}"
+                        lessonProgress.upcoming.isNotEmpty() -> "Попереду ${lessonProgress.upcoming.size} уроків"
+                        lessonProgress.inProgress != null -> "Зараз триває урок"
+                        lessonProgress.completedCount > 0 -> "Уроки на сьогодні завершено"
+                        else -> "Сьогодні занять немає"
+                    },
                     style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold
                 )
                 Text(
-                    if (todayLessons.isEmpty()) "Перевір розклад і завдання на цей тиждень."
-                    else "Усе важливе для навчання зібрано в одному місці.",
+                    when {
+                        todayLessons.isEmpty() -> "Перевір розклад і завдання на цей тиждень."
+                        lessonProgress.inProgress != null ->
+                            "Зараз: ${lessonProgress.inProgress.subject}. " +
+                                if (lessonProgress.upcoming.isEmpty()) "Після нього можна відпочити."
+                                else "Після нього ще ${lessonProgress.upcoming.size} уроків."
+                        lessonProgress.upcoming.isNotEmpty() -> {
+                            val next = lessonProgress.upcoming.first()
+                            "Наступний урок: ${next.subject}" +
+                                next.start.takeIf { it.isNotBlank() }?.let { " о $it." }.orEmpty()
+                        }
+                        lessonProgress.completedCount > 0 -> "Усі заплановані уроки вже минули. Час відпочити!"
+                        else -> "Сьогодні немає активних занять."
+                    },
                     style = MaterialTheme.typography.bodySmall, color = Color(0xFFE9EBFF)
                 )
                 Row(Modifier.padding(top = 4.dp).background(Color.White, RoundedCornerShape(13.dp))
