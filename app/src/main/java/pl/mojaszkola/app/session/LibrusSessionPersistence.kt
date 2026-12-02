@@ -9,11 +9,21 @@ import pl.mojaszkola.app.protocol.LibrusCookieJar
  * Only an established session can be persisted, and restored cookies are
  * accepted only when they still form a complete session for the gateway.
  */
+enum class LibrusSessionRestoreOutcome { Missing, Corrupt, Incomplete, Restored }
+
 class LibrusSessionPersistence(
     private val store: EncryptedSessionStore,
     private val codec: LibrusCookieSnapshotCodec,
     private val cookieJar: LibrusCookieJar
 ) {
+    @Volatile var lastRestoreOutcome: LibrusSessionRestoreOutcome = LibrusSessionRestoreOutcome.Missing
+        private set
+    @Volatile var lastRestoreCookieSummary: String? = null
+        private set
+
+    fun describeStoredSnapshot(nowMillis: Long = System.currentTimeMillis()): String =
+        try { store.load()?.let { codec.describe(it, nowMillis) } ?: "missing" }
+        catch (_: Exception) { "unparseable" }
     @Volatile
     private var gatewayUrl: HttpUrl? = null
 
@@ -66,10 +76,11 @@ class LibrusSessionPersistence(
      */
     fun restoreSession(gatewayUrl: HttpUrl): Boolean = synchronized(persistenceLock) {
         this.gatewayUrl = gatewayUrl
+        lastRestoreCookieSummary = null
+        var snapshot: String? = null
         try {
-            val snapshot = store.load() ?: run {
-                // The application-scoped account runtime can still hold a valid session
-                // after an Activity recreation or a failed snapshot write.
+            snapshot = store.load()
+            if (snapshot == null) {
                 if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
                     try {
                         persistEstablishedSession(gatewayUrl)
@@ -77,8 +88,12 @@ class LibrusSessionPersistence(
                     } catch (error: Exception) {
                         logWarning("Session snapshot recovery write failed: " + error::class.simpleName)
                     }
+                    lastRestoreOutcome = LibrusSessionRestoreOutcome.Restored
+                    lastRestoreCookieSummary = "in_memory_session"
                     return@synchronized true
                 }
+                lastRestoreOutcome = LibrusSessionRestoreOutcome.Missing
+                lastRestoreCookieSummary = "missing"
                 logWarning("Session snapshot missing")
                 return@synchronized false
             }
@@ -86,13 +101,19 @@ class LibrusSessionPersistence(
             val cookies = codec.decode(snapshot)
             cookieJar.restoreCookies(cookies)
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
+                lastRestoreOutcome = LibrusSessionRestoreOutcome.Restored
+                lastRestoreCookieSummary = codec.describe(snapshot)
                 true
             } else {
+                lastRestoreOutcome = LibrusSessionRestoreOutcome.Incomplete
+                lastRestoreCookieSummary = codec.describe(snapshot)
                 logWarning("Session snapshot does not contain a complete session")
                 clear()
                 false
             }
         } catch (error: Exception) {
+            lastRestoreOutcome = LibrusSessionRestoreOutcome.Corrupt
+            lastRestoreCookieSummary = snapshot?.let { codec.describe(it) } ?: "unparseable"
             logWarning("Session snapshot restore failed: " + error::class.simpleName)
             clear()
             false
