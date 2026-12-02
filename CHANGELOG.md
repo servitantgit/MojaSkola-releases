@@ -4,6 +4,8 @@
 
 ## [0.1.8] - 2026-12-02
 
+- Publish the stable signed Android APK with the in-app update flow.
+
 - Add launch-time in-app update prompts and automatic handoff to Android's package installer after APK download.
 - Keep startup, account switching, and timetable navigation local-first; unify manual and scheduled sync across registered accounts.
 
