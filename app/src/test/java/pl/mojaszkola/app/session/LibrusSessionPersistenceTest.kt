@@ -64,6 +64,27 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun doesNotPersistCookiesUntilLoginIsConfirmed() {
+        val storage = CountingStorage()
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(
+            EncryptedSessionStore(storage, Base64TestCipher()),
+            LibrusCookieSnapshotCodec(),
+            jar
+        )
+        persistence.persistEstablishedSession(gateway)
+        val initialWrites = storage.writeCount
+
+        persistence.beginLoginAttempt()
+        jar.clear()
+        jar.saveFromResponse(gateway, requiredCookies())
+
+        assertEquals(initialWrites, storage.writeCount)
+        persistence.persistEstablishedSession(gateway)
+        assertEquals(initialWrites + 1, storage.writeCount)
+    }
+
+    @Test
     fun refusesToPersistIncompleteSession() {
         val jar = LibrusCookieJar().apply { restoreCookies(listOf(sessionCookie("DZIENNIKSID", "only-one"))) }
         val persistence = LibrusSessionPersistence(memoryStore(), LibrusCookieSnapshotCodec(), jar)
