@@ -16,7 +16,7 @@ The first milestone is a private, read-only client for school information. The i
 
 - The Android app performs authentication and all data requests directly to the school platform.
 - The Librus protocol catalog is stored as an application asset and shipped with each APK version.
-- MojaSzkola does not download protocol metadata from FSC or any other external catalog service.
+- MojaSzkola does not download protocol metadata from any external catalog service.
 - Credentials, OAuth tokens, cookies, identifiers, grades, timetable, homework, messages, and upstream responses remain on the device.
 - The catalog contains no executable code. A bounded Kotlin engine interprets only capabilities implemented in the APK.
 - If the upstream protocol requires behavior unsupported by the engine, the APK must be updated. Do not claim that every upstream change can be fixed remotely.
