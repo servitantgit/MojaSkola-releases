@@ -936,7 +936,7 @@ private fun ReauthenticationDialog(
     onConfirm: () -> Unit
 ) {
     AlertDialog(
-        onDismissRequest = onSkip,
+        onDismissRequest = { if (!loading) onSkip() },
         title = { Text("Повторний вхід: $accountName") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
