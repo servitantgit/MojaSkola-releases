@@ -1,6 +1,7 @@
 package pl.mojaszkola.app
 
 import android.content.Context
+import android.util.Log
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.json.Json
@@ -356,10 +357,19 @@ class AppContainer(
         return activeId to accountCoordinator(id).restoreAndValidateSession()
     }
 
-    /** Changes the persisted selection and restores that account's own encrypted session. */
+    /** Restores the target account first; only a usable session becomes the active selection. */
     fun selectLibrusAccount(accountId: String): pl.mojaszkola.app.protocol.SessionRestoreResult {
-        librusAccountRegistry.select(accountId)
-        return accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreAndValidateSession()
+        require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
+            "Unknown Librus account"
+        }
+        val result = accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreAndValidateSession()
+        if (result.isUsableForAccountSwitch()) {
+            librusAccountRegistry.select(accountId)
+        } else {
+            // Deliberately omit account IDs, cookies, credentials, URLs, and response bodies.
+            Log.w("MojaSzkolaAuth", "Account switch restore rejected: " + result::class.simpleName)
+        }
+        return result
     }
 
     fun updateLibrusAccountDisplayName(accountId: String, displayName: String) {
