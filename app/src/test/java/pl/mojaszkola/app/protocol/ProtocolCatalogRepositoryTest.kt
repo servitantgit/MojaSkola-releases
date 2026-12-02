@@ -1,91 +1,56 @@
 package pl.mojaszkola.app.protocol
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProtocolCatalogRepositoryTest {
     @Test
-    fun downloadsValidCatalogAndStoresEtag() {
-        val cache = MemoryCatalogCache()
-        val transport = FakeCatalogTransport(CatalogHttpResponse(200, catalogBody, "\"v1\""))
+    fun loadsAndValidatesBundledCatalogWithoutNetworkOrDiskCache() {
+        var sourceReads = 0
+        val repository = ProtocolCatalogRepository {
+            sourceReads++
+            validCatalog
+        }
 
-        val result = ProtocolCatalogRepository(transport, cache).refresh()
+        val first = repository.refresh()
+        val second = repository.cached()
 
-        assertTrue(result is CatalogLoadResult.Updated)
-        assertTrue((result as CatalogLoadResult.Updated).cached)
-        assertEquals("\"v1\"", cache.entry?.etag)
-        assertEquals(catalogBody, cache.entry?.body)
+        assertTrue(first is CatalogLoadResult.Cached)
+        assertTrue(second is CatalogLoadResult.Cached)
+        assertEquals(1, sourceReads)
+        val catalog = (first as CatalogLoadResult.Cached).catalog
+        assertEquals("librus-synergia", catalog.protocolId)
+        assertEquals("https://synergia.librus.pl/gateway/api/2.0", catalog.baseUrls["gateway"])
+        assertEquals(1, catalog.engineApiLevel)
     }
 
     @Test
-    fun sendsCachedEtagAndUsesCacheOnNotModified() {
-        val cache = MemoryCatalogCache(CachedCatalog(catalogBody, "\"v1\""))
-        val transport = FakeCatalogTransport(CatalogHttpResponse(304, null, "\"v1\""))
+    fun reportsFailureForInvalidBundledCatalog() {
+        val repository = ProtocolCatalogRepository { "{not-json}" }
 
-        val result = ProtocolCatalogRepository(transport, cache).refresh()
-
-        assertEquals("\"v1\"", transport.receivedEtag)
-        assertTrue(result is CatalogLoadResult.NotModified)
-    }
-
-    @Test
-    fun preservesValidCacheWhenNetworkFails() {
-        val cache = MemoryCatalogCache(CachedCatalog(catalogBody, "\"v1\""))
-        val transport = FakeCatalogTransport(failure = java.io.IOException("offline"))
-
-        val result = ProtocolCatalogRepository(transport, cache).refresh()
-
-        assertTrue(result is CatalogLoadResult.Cached)
-        assertEquals(catalogBody, cache.entry?.body)
-    }
-
-    @Test
-    fun doesNotReplaceCacheWithInvalidCatalog() {
-        val cache = MemoryCatalogCache(CachedCatalog(catalogBody, "\"v1\""))
-        val transport = FakeCatalogTransport(CatalogHttpResponse(200, "{not-json}", "\"v2\""))
-
-        val result = ProtocolCatalogRepository(transport, cache).refresh()
-
-        assertTrue(result is CatalogLoadResult.Cached)
-        assertEquals(catalogBody, cache.entry?.body)
-        assertEquals("\"v1\"", cache.entry?.etag)
-    }
-
-    @Test
-    fun reportsFailureWhenNoCacheAndServerFails() {
-        val cache = MemoryCatalogCache()
-        val transport = FakeCatalogTransport(CatalogHttpResponse(503, null, null))
-
-        val result = ProtocolCatalogRepository(transport, cache).refresh()
+        val result = repository.refresh()
 
         assertTrue(result is CatalogLoadResult.Failed)
-        assertFalse(cache.entry != null)
     }
 
-    private class MemoryCatalogCache(var entry: CachedCatalog? = null) : CatalogCache {
-        override fun read(): CachedCatalog? = entry
-        override fun write(catalog: CachedCatalog) {
-            entry = catalog
+    @Test
+    fun doesNotRetryAssetReadAfterInitialLoad() {
+        var sourceReads = 0
+        val repository = ProtocolCatalogRepository {
+            sourceReads++
+            if (sourceReads == 1) validCatalog else error("Unexpected second read")
         }
-    }
 
-    private class FakeCatalogTransport(
-        private val response: CatalogHttpResponse? = null,
-        private val failure: java.io.IOException? = null
-    ) : CatalogTransport {
-        var receivedEtag: String? = null
+        repository.refresh()
+        repository.refresh()
+        repository.cached()
 
-        override fun fetch(etag: String?): CatalogHttpResponse {
-            receivedEtag = etag
-            failure?.let { throw it }
-            return requireNotNull(response)
-        }
+        assertEquals(1, sourceReads)
     }
 
     companion object {
-        private val catalogBody = """
+        private val validCatalog = """
             {
               "catalogFormatVersion": "1.0",
               "protocolId": "librus-synergia",
@@ -97,7 +62,9 @@ class ProtocolCatalogRepositoryTest {
                 "gateway": "https://synergia.librus.pl/gateway/api/2.0"
               },
               "security": {"httpsOnly": true},
-              "endpoints": [],
+              "endpoints": [
+                {"id": "me", "method": "GET", "baseUrlId": "gateway", "path": "/Me"}
+              ],
               "compatibility": {
                 "engineApiLevel": 1,
                 "catalogExecutable": false,
