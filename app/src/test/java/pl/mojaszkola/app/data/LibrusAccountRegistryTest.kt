@@ -38,6 +38,18 @@ class LibrusAccountRegistryTest {
         assertEquals("New", result.accounts.single().displayName)
     }
 
+
+    @Test
+    fun reauthenticatingSameLoginWithoutDisplayNameKeepsExistingLabel() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        registry.add("student", "Student One")
+
+        val result = registry.add("STUDENT")
+
+        assertEquals(1, result.accounts.size)
+        assertEquals("Student One", result.accounts.single().displayName)
+    }
+
     @Test
     fun supportsThreeAccountsAndRejectsFourth() {
         val registry = LibrusAccountRegistry(MemoryStorage())
