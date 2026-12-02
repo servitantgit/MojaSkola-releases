@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.11] - 2026-12-02
+
+- Restore the adaptive launcher icon resources in the application manifest so Android displays the supplied book/checkmark artwork correctly.
+- Keep the existing adaptive foreground, navy background, and monochrome icon resources; do not replace them with a standalone bitmap.
+
 ## [0.1.10] - 2026-12-02
 
 - Fix update discovery by querying GitHub's latest stable release endpoint, which correctly exposes 0.1.9 to installed 0.1.8 clients.
