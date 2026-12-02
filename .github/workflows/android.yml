@@ -5,7 +5,7 @@ on:
     branches: [main, fix/session-cookie-repersist]
     tags: ["v*"]
   pull_request:
-    branches: [main]
+    branches: [main, feature/release-candidate-update-channel]
   workflow_dispatch:
 
 permissions:
