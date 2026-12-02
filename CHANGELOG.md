@@ -44,7 +44,7 @@
 
 ## [0.1.4] - 2026-12-01
 
-- Combine homework and tests in one dashboard destination with an internal switcher; read test/exam entries from the Librus general agenda using FSC-aligned filtering.
+- Combine homework and tests in one dashboard destination with an internal switcher; read test/exam entries from the Librus general agenda using category and title filtering.
 - Show current and future homework/tests first, sorted newest-date-first, with past items collapsed and expandable.
 - Bump Android `versionName` to `0.1.4` and `versionCode` to `5`.
 
