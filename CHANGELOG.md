@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.8-rc.1] - 2026-12-02
+
+- Add in-app update checks against GitHub Releases, APK downloads through Android DownloadManager, optional SHA-256 verification, and explicit installation through the Android package installer.
+- Publish signed APKs from a marked commit on `main`; no Android Studio installation is required for CI builds.
+- Bundle the validated Librus protocol catalog in the APK and remove the runtime dependency on a separate catalog service.
+- Bump Android `versionName` to `0.1.8-rc.1` and `versionCode` to `9`.
+
 - Add an in-app GitHub Releases updater with version-aware release discovery, APK download through Android DownloadManager, optional SHA-256 verification, and the standard Android package installer.
 
 - Bundle the validated Librus protocol catalog in the APK and remove the runtime network dependency on a separate catalog service.
