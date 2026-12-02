@@ -19,8 +19,8 @@
 - Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
 
 - Persist account-scoped Librus session-cookie rotations after each HTTP response so the encrypted snapshot does not remain stuck on the login-time cookies.
-- Load FSC's global `/Subjects`, `/Users`, and `/Classrooms` directories when parsing timetable and substitution IDs.
-- Match timetable resource references using FSC's fallback scan of resource buckets by `Url` type, including classrooms, subjects, and teachers.
+- Load Librus `/Subjects`, `/Users`, and `/Classrooms` directories when parsing timetable and substitution IDs.
+- Resolve timetable resource references through a fallback scan of resource buckets by `Url` type, including classrooms, subjects, and teachers.
 - Fix substitution resolution when the substitution response contains only partial resources by merging timetable and substitution resource indexes and trying alternative fields after unresolved references.
 - Add regression coverage for original/replacement subject, teacher, and classroom resolution with partial resource payloads.
 
@@ -56,7 +56,7 @@
 
 ## [0.1.2] - 2026-12-01
 
-- Fix homework subject inference by building teacher-to-subject mappings from both the current and next timetable weeks, matching FSC and the independent ha-librus-synergia client.
+- Fix homework subject inference by building teacher-to-subject mappings from both the current and next timetable weeks, using the timetable data from both the current and next weeks.
 - Move the child-specific school-day summary, data freshness, manual refresh, automatic refresh settings, account switching, and add-child action into the dedicated Settings tab.
 - Show the active child's display name in the school-day settings section.
 - Bump Android `versionName` to `0.1.2` and `versionCode` to `3`; name the CI APK artifact with the version.
@@ -67,4 +67,4 @@
 
 ## [Unreleased]
 
-- Fix homework subject resolution by loading the global Librus `/Users` directory, matching FSC behavior for assignments whose teacher is represented only by an ID.
+- Fix homework subject resolution by loading the global Librus `/Users` directory, including assignments whose teacher is represented only by an ID.
