@@ -75,7 +75,7 @@ class LibrusHomeworkRepository(
     }
 
     /**
-     * Mirrors FSC: HomeWorks is a general agenda, so only entries that look
+     * HomeWorks is a general agenda, so only entries that look
      * like tests/exams are included. Failure of this optional feed must not
      * discard successfully loaded homework assignments.
      */
@@ -281,7 +281,7 @@ class LibrusHomeworkRepository(
     }
 
 
-    /** Loads the same global user directory used by FSC to resolve ID-only teachers. */
+    /** Loads the global user directory to resolve teachers represented only by IDs. */
     private fun loadUserDirectory(): Map<String, String> {
         val request = runCatching { requestFactory.create(USERS_ENDPOINT_ID) }.getOrNull()
             ?: return emptyMap()
@@ -364,7 +364,7 @@ class LibrusHomeworkRepository(
 
     companion object {
         /**
-         * Mirrors FSC's conservative teacher-to-subject fallback: infer only
+         * Infer a subject conservatively: only
          * when every observed lesson for that teacher has the same subject.
          */
         fun teacherSubjectMap(week: LibrusTimetableWeek?): Map<String, String> =
