@@ -79,13 +79,19 @@ class LibrusAuthenticationCoordinatorTest {
         jar.restoreCookies(requiredCookies())
         sessionPersistence.persistEstablishedSession(gateway)
         jar.clear()
+        var serverValidationCalled = false
         val coordinator = LibrusAuthenticationCoordinator(
             loadCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") },
             loginAction = { _, _, _ -> error("login must not run during restore") },
-            sessionPersistence = sessionPersistence
+            sessionPersistence = sessionPersistence,
+            validateSession = {
+                serverValidationCalled = true
+                error("account switching must not contact the Librus validation endpoint")
+            }
         )
 
         assertEquals(SessionRestoreResult.RestoredLocally, coordinator.restoreSession())
+        assertFalse(serverValidationCalled)
         assertTrue(jar.hasRequiredSessionCookies(gateway))
     }
 
