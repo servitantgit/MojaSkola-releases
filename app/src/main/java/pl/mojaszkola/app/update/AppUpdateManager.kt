@@ -77,7 +77,7 @@ internal data class ParsedAppVersion(
 
     companion object {
         private val pattern = Regex(
-            """^v?(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(?:-([0-9A-Za-z.-]+))?(?:\\+[0-9A-Za-z.-]+)?$"""
+            """^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$"""
         )
 
         fun parse(value: String): ParsedAppVersion? {
@@ -283,6 +283,6 @@ class AppUpdateManager(context: Context) {
         private const val RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSzkola/releases?per_page=30"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val MAX_RELEASES_RESPONSE_CHARS = 2 * 1024 * 1024
-        private val APK_NAME_PATTERN = Regex("""^mojaszkola-([0-9A-Za-z.+-]+)\\.apk$""")
+        private val APK_NAME_PATTERN = Regex("""^mojaszkola-([0-9A-Za-z.+-]+)\.apk$""")
     }
 }
