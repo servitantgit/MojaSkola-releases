@@ -1,5 +1,6 @@
 package pl.mojaszkola.app.session
 
+import android.util.Log
 import okhttp3.HttpUrl
 import pl.mojaszkola.app.protocol.LibrusCookieJar
 
@@ -33,16 +34,21 @@ class LibrusSessionPersistence(
      */
     fun restoreSession(gatewayUrl: HttpUrl): Boolean {
         return try {
-            val snapshot = store.load() ?: return false
+            val snapshot = store.load() ?: run {
+                Log.w("MojaSzkolaAuth", "Session snapshot missing")
+                return false
+            }
             val cookies = codec.decode(snapshot)
             cookieJar.restoreCookies(cookies)
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
                 true
             } else {
+                Log.w("MojaSzkolaAuth", "Session snapshot does not contain a complete session")
                 clear()
                 false
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.w("MojaSzkolaAuth", "Session snapshot restore failed: " + error::class.simpleName)
             clear()
             false
         }
