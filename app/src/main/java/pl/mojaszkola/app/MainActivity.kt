@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as MojaSzkolaApplication).appContainer
+        val switchPreferences = getSharedPreferences("librus_account_switch", MODE_PRIVATE)
         setContent {
             MojaSzkolaApp(
                 onRestoreSession = {
@@ -87,6 +88,13 @@ class MainActivity : ComponentActivity() {
                 },
                 onAccountSnapshot = {
                     withContext(Dispatchers.IO) { container.librusAccountRegistry.snapshot() }
+                },
+                onLoadCachedDashboard = { accountId, weekStart ->
+                    withContext(Dispatchers.IO) { container.loadCachedLibrusDashboard(accountId, weekStart) }
+                },
+                initialRefreshOnAccountSwitch = switchPreferences.getBoolean("refresh_on_switch", false),
+                onSetRefreshOnAccountSwitch = { enabled ->
+                    switchPreferences.edit().putBoolean("refresh_on_switch", enabled).apply()
                 },
                 onSelectAccount = { accountId ->
                     withContext(Dispatchers.IO) {
@@ -165,6 +173,9 @@ private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
+    onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
+    initialRefreshOnAccountSwitch: Boolean,
+    onSetRefreshOnAccountSwitch: (Boolean) -> Unit,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadGrades: suspend () -> LibrusGradesResult,
@@ -211,6 +222,7 @@ private fun MojaSzkolaApp(
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
     var autoRefreshHours by remember { mutableIntStateOf(initialAutoRefreshHours) }
+    var refreshOnAccountSwitch by remember { mutableStateOf(initialRefreshOnAccountSwitch) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -336,24 +348,38 @@ private fun MojaSzkolaApp(
                                                 val refreshed = onAccountSnapshot()
                                                 accounts = refreshed.accounts
                                                 activeAccountId = refreshed.activeAccountId
-                                                val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                }
                                                 val refreshedAccountSnapshot = onAccountSnapshot()
                                                 accounts = refreshedAccountSnapshot.accounts
-                                                if (profileAuthorized) {
-                                                    val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                                if (refreshOnAccountSwitch) {
+                                                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
+                                                        diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
                                                     }
-                                                    if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                                    if (profileAuthorized) {
+                                                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
                                                     }
-                                                    if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                    }
-                                                    if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                    }
+                                                } else {
+                                                    val cached = onLoadCachedDashboard(account.accountId, weekStart)
+                                                    profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                                                    classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                                    timetable = cached.timetable
+                                                    timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                                    grades = cached.grades.orEmpty()
+                                                    gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                                    homework = cached.homework.orEmpty()
+                                                    homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                                    restoredLocally = true
+                                                    restoredStatus = "Обліковий запис перемкнено без звернення до Librus. Показано локальний кеш."
                                                 }
                                                 dashboardFreshness = onDashboardFreshness(weekStart)
                                             }
@@ -416,6 +442,11 @@ private fun MojaSzkolaApp(
                         dashboardFreshness = dashboardFreshness,
                         refreshingAll = refreshingAll,
                         autoRefreshHours = autoRefreshHours,
+                        refreshOnAccountSwitch = refreshOnAccountSwitch,
+                        onRefreshOnAccountSwitchChange = { enabled ->
+                            refreshOnAccountSwitch = enabled
+                            onSetRefreshOnAccountSwitch(enabled)
+                        },
                         onAutoRefreshHoursChange = { hours ->
                             autoRefreshHours = hours
                             scope.launch { onSetAutoRefreshHours(hours) }
