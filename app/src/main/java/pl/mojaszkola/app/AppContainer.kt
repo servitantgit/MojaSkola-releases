@@ -348,8 +348,16 @@ class AppContainer(
         }
 
     /** Authenticates first, then registers the account. Failed logins never create registry entries. */
-    fun loginLibrusAccount(login: String, password: String, initialSyncWeekStart: String? = null): String {
+    fun loginLibrusAccount(
+        login: String,
+        password: String,
+        initialSyncWeekStart: String? = null,
+        expectedAccountId: String? = null
+    ): String {
         val accountId = LibrusAccountId.fromLogin(login)
+        require(expectedAccountId == null || accountId.value == expectedAccountId) {
+            "Entered Librus login does not match the selected account"
+        }
         val lock = accountSyncLocks.computeIfAbsent(accountId) { java.util.concurrent.locks.ReentrantLock() }
         lock.lock()
         try {
