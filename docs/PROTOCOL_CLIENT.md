@@ -91,4 +91,4 @@ The in-memory `LibrusCookieJar` compares the required `DZIENNIKSID` and `SDZIENN
 
 ## Account logout and removal
 
-The **Log out** action clears the selected account's cookie jar and encrypted session snapshot only. It retains the account registry entry and that account's offline module cache. **Remove account** is a separate, explicitly confirmed action that also clears the account-scoped module cache and removes the registry entry. Operations are isolated to the selected account. A fresh installation has no local account/session state and uses the ordinary Librus login flow; no session migration is required.
+The **Log out** action clears the selected account's cookie jar and encrypted session snapshot only. It retains the account registry entry and that account's offline module cache. **Remove account** is a separate, explicitly confirmed action that also clears the account-scoped module cache and removes the registry entry. Operations are isolated to the selected account. A fresh local installation uses the ordinary Librus login flow; no session migration is required.
