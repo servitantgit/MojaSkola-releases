@@ -452,6 +452,9 @@ private fun TimetableContent(
                                 Text(dayLabels[index], fontWeight = FontWeight.Bold)
                                 Text(date.format(DateTimeFormatter.ofPattern("dd.MM")),
                                     style = MaterialTheme.typography.labelSmall)
+                                Text("$lessonCount ур.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     )
