@@ -59,7 +59,7 @@ data class CachedLibrusDashboard(
     val classMetadata: LibrusClassMetadata?,
     val timetable: LibrusTimetableWeek?,
     val grades: List<pl.mojaszkola.app.protocol.LibrusGrade>?,
-    val homework: List<pl.mojaszkola.app.protocol.LibrusHomework?>
+    val homework: List<pl.mojaszkola.app.protocol.LibrusHomework>?
 )
 
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
