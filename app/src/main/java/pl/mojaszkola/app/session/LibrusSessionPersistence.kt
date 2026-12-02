@@ -57,9 +57,9 @@ class LibrusSessionPersistence(
      * Restores a complete session atomically. Invalid, expired, corrupt, or
      * incomplete snapshots are discarded rather than partially installed.
      */
-    fun restoreSession(gatewayUrl: HttpUrl): Boolean {
+    fun restoreSession(gatewayUrl: HttpUrl): Boolean = synchronized(persistenceLock) {
         this.gatewayUrl = gatewayUrl
-        return try {
+        try {
             val snapshot = store.load() ?: run {
                 // The application-scoped account runtime can still hold a valid session
                 // after an Activity recreation or a failed snapshot write.
@@ -70,10 +70,10 @@ class LibrusSessionPersistence(
                     } catch (error: Exception) {
                         logWarning("Session snapshot recovery write failed: " + error::class.simpleName)
                     }
-                    return true
+                    return@synchronized true
                 }
                 logWarning("Session snapshot missing")
-                return false
+                return@synchronized false
             }
             lastPersistedSnapshot = snapshot
             val cookies = codec.decode(snapshot)
