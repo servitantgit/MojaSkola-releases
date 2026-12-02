@@ -1,10 +1,9 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.13] - 2026-12-02
 
-- Redesign the authenticated overview with a child-focused visual hierarchy, colorful daily-plan panel, compact metrics, local cache freshness, visible timetable substitutions, and clearer grade/homework previews.
-- Apply a consistent indigo, mint, and warm-accent Material 3 color system with rounded surfaces and labeled bottom navigation.
-- Fix homework subject resolution by loading the global Librus `/Users` directory, including assignments whose teacher is represented only by an ID.
+- Redesign the student dashboard with a child-focused visual hierarchy, colorful daily-plan panel, compact metrics, local cache freshness, visible timetable substitutions, and clearer grade/homework previews.
+- Apply an indigo, mint, and warm-accent Material 3 color system with rounded surfaces and labeled bottom navigation.
 
 ## [0.1.12] - 2026-12-02
 
