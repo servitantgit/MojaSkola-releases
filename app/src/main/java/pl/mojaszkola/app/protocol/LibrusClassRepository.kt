@@ -14,7 +14,7 @@ interface LibrusClassCache {
 }
 
 sealed interface LibrusClassResult {
-    data class Success(val metadata: LibrusClassMetadata) : LibrusClassResult
+    data class Success(val metadata: LibrusClassMetadata, val fromCache: Boolean = false) : LibrusClassResult
     data object Unauthorized : LibrusClassResult
     data object Unavailable : LibrusClassResult
     data object Unknown : LibrusClassResult
@@ -61,7 +61,7 @@ class LibrusClassRepository(
     private fun cachedOrUnavailable(): LibrusClassResult {
         val metadata = runCatching { cache?.read() }.getOrNull()
             ?: return LibrusClassResult.Unavailable
-        return LibrusClassResult.Success(metadata)
+        return LibrusClassResult.Success(metadata, fromCache = true)
     }
 
     private fun isJson(value: String?): Boolean =

@@ -23,7 +23,7 @@ data class LibrusHomework(
 )
 
 sealed interface LibrusHomeworkResult {
-    data class Success(val items: List<LibrusHomework>, val sourceCount: Int) : LibrusHomeworkResult
+    data class Success(val items: List<LibrusHomework>, val sourceCount: Int, val fromCache: Boolean = false) : LibrusHomeworkResult
     data object Unauthorized : LibrusHomeworkResult
     data object Unavailable : LibrusHomeworkResult
     data object Unknown : LibrusHomeworkResult
@@ -155,7 +155,7 @@ class LibrusHomeworkRepository(
     }
 
     private fun cachedOrUnavailable(): LibrusHomeworkResult =
-        runCatching { cache?.read() }.getOrNull()?.let { LibrusHomeworkResult.Success(it, it.size) }
+        runCatching { cache?.read() }.getOrNull()?.let { LibrusHomeworkResult.Success(it, it.size, fromCache = true) }
             ?: LibrusHomeworkResult.Unavailable
 
     private fun parseAssignments(

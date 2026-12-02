@@ -641,14 +641,24 @@ class AppContainer(
         when (val profileResult = loadLibrusProfile(accountId)) {
             is LibrusProfileResult.Success -> {
                 successfulModules++
+                if (profileResult.fromCache) {
+                    record("Профіль", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
                 profileResult.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
             }
             LibrusProfileResult.Unauthorized -> return handleUnauthorized("Профіль")
             LibrusProfileResult.Unavailable -> { record("Профіль", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusProfileResult.Unknown -> { record("Профіль", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
-        when (loadLibrusClass(accountId)) {
-            is LibrusClassResult.Success -> successfulModules++
+        when (val classResult = loadLibrusClass(accountId)) {
+            is LibrusClassResult.Success -> {
+                successfulModules++
+                if (classResult.fromCache) {
+                    record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
+            }
             LibrusClassResult.Unauthorized -> return handleUnauthorized("Клас")
             LibrusClassResult.Unavailable -> { record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusClassResult.Unknown -> { record("Клас", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
@@ -657,6 +667,10 @@ class AppContainer(
         val teacherSubjects = when (timetable) {
             is LibrusTimetableResult.Success -> {
                 successfulModules++
+                if (timetable.fromCache) {
+                    record("Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
                 LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
             }
             LibrusTimetableResult.Unauthorized -> return handleUnauthorized("Розклад")
@@ -667,14 +681,26 @@ class AppContainer(
             }
             LibrusTimetableResult.Unknown -> { record("Розклад", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true; emptyMap() }
         }
-        when (loadLibrusGrades(accountId)) {
-            is LibrusGradesResult.Success -> successfulModules++
+        when (val gradesResult = loadLibrusGrades(accountId)) {
+            is LibrusGradesResult.Success -> {
+                successfulModules++
+                if (gradesResult.fromCache) {
+                    record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
+            }
             LibrusGradesResult.Unauthorized -> return handleUnauthorized("Оцінки")
             LibrusGradesResult.Unavailable -> { record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusGradesResult.Unknown -> { record("Оцінки", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
-        when (loadLibrusHomework(accountId, teacherSubjects)) {
-            is LibrusHomeworkResult.Success -> successfulModules++
+        when (val homeworkResult = loadLibrusHomework(accountId, teacherSubjects)) {
+            is LibrusHomeworkResult.Success -> {
+                successfulModules++
+                if (homeworkResult.fromCache) {
+                    record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    transientFailure = true
+                }
+            }
             LibrusHomeworkResult.Unauthorized -> return handleUnauthorized("Завдання")
             LibrusHomeworkResult.Unavailable -> { record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusHomeworkResult.Unknown -> { record("Завдання", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }

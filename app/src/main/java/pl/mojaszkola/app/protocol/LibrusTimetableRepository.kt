@@ -39,7 +39,7 @@ data class LibrusTimetableWeek(
 )
 
 sealed interface LibrusTimetableResult {
-    data class Success(val week: LibrusTimetableWeek) : LibrusTimetableResult
+    data class Success(val week: LibrusTimetableWeek, val fromCache: Boolean = false) : LibrusTimetableResult
     data object Unauthorized : LibrusTimetableResult
     data object Unavailable : LibrusTimetableResult
     data object Unknown : LibrusTimetableResult
@@ -107,7 +107,7 @@ class LibrusTimetableRepository(
     private fun cachedOrUnavailable(weekStart: String): LibrusTimetableResult =
         runCatching { cache?.read(weekStart) }.getOrNull()
             ?.takeIf { it.weekStart == weekStart }
-            ?.let(LibrusTimetableResult::Success)
+            ?.let { LibrusTimetableResult.Success(it, fromCache = true) }
             ?: LibrusTimetableResult.Unavailable
 
     private sealed interface SubstitutionLoadResult {

@@ -31,7 +31,7 @@ interface LibrusGradesCache {
 }
 
 sealed interface LibrusGradesResult {
-    data class Success(val grades: List<LibrusGrade>, val pageCount: Int) : LibrusGradesResult
+    data class Success(val grades: List<LibrusGrade>, val pageCount: Int, val fromCache: Boolean = false) : LibrusGradesResult
     data object Unauthorized : LibrusGradesResult
     data object Unavailable : LibrusGradesResult
     data object Unknown : LibrusGradesResult
@@ -100,7 +100,7 @@ class LibrusGradesRepository(
     private fun cachedOrUnavailable(): LibrusGradesResult {
         val snapshot = runCatching { cache?.read() }.getOrNull()
             ?: return LibrusGradesResult.Unavailable
-        return LibrusGradesResult.Success(snapshot.grades, snapshot.pageCount)
+        return LibrusGradesResult.Success(snapshot.grades, snapshot.pageCount, fromCache = true)
     }
 
     /**

@@ -21,7 +21,7 @@ interface LibrusProfileCache {
 }
 
 sealed interface LibrusProfileResult {
-    data class Success(val profile: LibrusProfile) : LibrusProfileResult
+    data class Success(val profile: LibrusProfile, val fromCache: Boolean = false) : LibrusProfileResult
     data object Unauthorized : LibrusProfileResult
     data object Unavailable : LibrusProfileResult
     data object Unknown : LibrusProfileResult
@@ -63,7 +63,7 @@ class LibrusProfileRepository(
     private fun cachedOrUnavailable(): LibrusProfileResult {
         val profile = runCatching { cache?.read() }.getOrNull()
             ?: return LibrusProfileResult.Unavailable
-        return LibrusProfileResult.Success(profile)
+        return LibrusProfileResult.Success(profile, fromCache = true)
     }
 
     private fun isJson(value: String?): Boolean =
