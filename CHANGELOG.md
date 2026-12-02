@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Make account switching local and cache-first by default; add an opt-in setting to refresh Librus data when switching accounts. Manual and periodic refresh remain independent.
+
 - Prevent orientation and screen-size changes from recreating the launcher Activity and resetting the authenticated Compose state; recover a missing encrypted snapshot from that account's still-valid in-memory cookies; surface session snapshot write failures instead of silently ignoring them.
 
 - Expose Librus login and password fields to Android Autofill and commit the form after successful authentication so the configured password manager can offer to save and later fill credentials.
