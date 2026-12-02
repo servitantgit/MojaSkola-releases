@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.14] - 2026-12-02
+
+- Make the dashboard's daily plan time-aware: completed and cancelled lessons are no longer counted as remaining, and the card updates while the app stays open.
+- Show the current lesson, remaining lessons, or a completed-school-day message based on the device's local time.
+
 ## [0.1.13] - 2026-12-02
 
 - Redesign the student dashboard with a child-focused visual hierarchy, colorful daily-plan panel, compact metrics, local cache freshness, visible timetable substitutions, and clearer grade/homework previews.
