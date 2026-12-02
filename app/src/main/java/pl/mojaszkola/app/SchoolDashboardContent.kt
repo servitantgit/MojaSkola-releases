@@ -102,7 +102,6 @@ private fun AccountSettingsContent(
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -700,7 +699,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
 }
 
 @Composable
-private fun PageHeader(title: String, subtitle: String, emoji: String, badge: String? = null) {
+internal fun PageHeader(title: String, subtitle: String, emoji: String, badge: String? = null) {
     Row(Modifier.fillMaxWidth().background(
         Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)),
         RoundedCornerShape(22.dp)

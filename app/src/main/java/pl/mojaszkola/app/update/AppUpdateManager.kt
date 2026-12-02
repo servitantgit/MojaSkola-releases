@@ -222,7 +222,7 @@ class AppUpdateManager(context: Context) {
             activity.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${activity.packageName}"))
             )
-            return "Дозвольте встановлення для MojaSzkola, поверніться сюди та натисніть «Встановити» ще раз."
+            return "Дозвольте встановлення для MojaSzkola. Після повернення до застосунку інсталятор відкриється автоматично."
         }
         return try {
             val intent = Intent(Intent.ACTION_VIEW)

@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.22] - 2026-12-02
+
+- Move the “Мій простір” header above the child/account selector in Settings.
+- Compact update controls and move update results, version, and APK size into a dialog; launch Android installer automatically after verified download.
+- Bump Android `versionName` to `0.1.22` and `versionCode` to `24`.
+
 ## [0.1.21] - 2026-12-02
 
 - Simplify the timetable view by removing the duplicate page title and lesson counts while keeping week and day dates.
@@ -7,6 +13,10 @@
 - Bump Android `versionName` to `0.1.21` and `versionCode` to `23`.
 
 ## [Unreleased]
+
+- Move the “Мій простір” header above the child/account selector in Settings.
+- Compact the app-update section to the installed version and one check button; show update availability and APK size in a result dialog, and remove the redundant installer button while keeping automatic installer launch.
+
 
 ## [0.1.20] - 2026-12-02
 

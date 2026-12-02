@@ -235,7 +235,6 @@ private fun MojaSzkolaApp(
     var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
     var appUpdateChecking by remember { mutableStateOf(false) }
     var appUpdateStartingDownload by remember { mutableStateOf(false) }
-    var appUpdateInstallMessage by remember { mutableStateOf<String?>(null) }
     var showAppUpdateDialog by remember { mutableStateOf(false) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
@@ -288,29 +287,9 @@ private fun MojaSzkolaApp(
 
     LaunchedEffect(Unit) {
         appUpdateDownloadState = onAppUpdateDownloadState()
-        appUpdateChecking = true
-        try {
-            val result = onCheckAppUpdate()
-            appUpdateCheckResult = result
-            if (result is AppUpdateCheckResult.Available &&
-                appUpdateDownloadState !is AppUpdateDownloadState.Downloading &&
-                appUpdateDownloadState !is AppUpdateDownloadState.Downloaded) {
-                showAppUpdateDialog = true
-            }
-        } finally {
-            appUpdateChecking = false
-        }
     }
 
     LaunchedEffect(dashboardTab) {
-        if (dashboardTab == 4 && appUpdateCheckResult == null && !appUpdateChecking) {
-            appUpdateChecking = true
-            try {
-                appUpdateCheckResult = onCheckAppUpdate()
-            } finally {
-                appUpdateChecking = false
-            }
-        }
         if (dashboardTab == 4) appUpdateDownloadState = onAppUpdateDownloadState()
     }
 
@@ -321,8 +300,7 @@ private fun MojaSzkolaApp(
                 val latest = onAppUpdateDownloadState()
                 if (latest !is AppUpdateDownloadState.Downloading) {
                     if (latest is AppUpdateDownloadState.Downloaded) {
-                        appUpdateInstallMessage = runCatching { onInstallAppUpdate() }
-                            .getOrElse { "Не вдалося відкрити системне встановлення Android." }
+                        runCatching { onInstallAppUpdate() }
                     }
                     appUpdateDownloadState = latest
                     break
@@ -366,6 +344,7 @@ private fun MojaSzkolaApp(
                     Text("Завантаження локальних даних…")
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
+                    PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
                     accounts.forEachIndexed { index, account ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
@@ -524,36 +503,17 @@ private fun MojaSzkolaApp(
                     if (dashboardTab == 4) {
                         AppUpdateContent(
                             currentVersion = BuildConfig.VERSION_NAME,
-                            checkResult = appUpdateCheckResult,
-                            downloadState = appUpdateDownloadState,
                             checking = appUpdateChecking,
-                            startingDownload = appUpdateStartingDownload,
-                            installMessage = appUpdateInstallMessage,
                             onCheck = {
                                 if (!appUpdateChecking) scope.launch {
                                     appUpdateChecking = true
-                                    appUpdateInstallMessage = null
                                     try {
                                         appUpdateCheckResult = onCheckAppUpdate()
-                                        appUpdateDownloadState = onAppUpdateDownloadState()
+                                        showAppUpdateDialog = true
                                     } finally {
                                         appUpdateChecking = false
                                     }
                                 }
-                            },
-                            onDownload = { release ->
-                                if (!appUpdateStartingDownload) scope.launch {
-                                    appUpdateStartingDownload = true
-                                    appUpdateInstallMessage = null
-                                    try {
-                                        appUpdateDownloadState = onStartAppUpdateDownload(release)
-                                    } finally {
-                                        appUpdateStartingDownload = false
-                                    }
-                                }
-                            },
-                            onInstall = {
-                                appUpdateInstallMessage = onInstallAppUpdate()
                             }
                         )
                     }
@@ -694,47 +654,57 @@ private fun MojaSzkolaApp(
         }
     }
     if (showAppUpdateDialog) {
-        val release = (appUpdateCheckResult as? AppUpdateCheckResult.Available)?.release
-        if (release != null) {
-            AlertDialog(
-                onDismissRequest = { showAppUpdateDialog = false },
-                title = { Text("Доступне оновлення MojaSzkola") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Нова версія ${release.version}")
-                        if (release.name.isNotBlank()) Text(release.name, style = MaterialTheme.typography.bodySmall)
-                        if (release.apkSize > 0) {
-                            Text(
-                                "Розмір: %.1f МБ".format(java.util.Locale.ROOT, release.apkSize / (1024.0 * 1024.0)),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        Text("Після завантаження Android відкриє системне підтвердження встановлення. Android збереже локальні дані й акаунти, якщо оновлення має той самий підпис і пакет застосунку.")
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        enabled = !appUpdateStartingDownload,
-                        onClick = {
-                            showAppUpdateDialog = false
-                            scope.launch {
-                                appUpdateStartingDownload = true
-                                appUpdateInstallMessage = null
-                                try {
-                                    appUpdateDownloadState = onStartAppUpdateDownload(release)
-                                } finally {
-                                    appUpdateStartingDownload = false
-                                }
+        when (val result = appUpdateCheckResult) {
+            is AppUpdateCheckResult.Available -> {
+                val release = result.release
+                AlertDialog(
+                    onDismissRequest = { showAppUpdateDialog = false },
+                    title = { Text("Доступне оновлення") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Нова версія: ${release.version}")
+                            if (release.apkSize > 0) {
+                                Text(
+                                    "Розмір APK: %.1f МБ".format(java.util.Locale.ROOT, release.apkSize / (1024.0 * 1024.0)),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             }
                         }
-                    ) { Text(if (appUpdateStartingDownload) "Початок завантаження…" else "Оновити") }
-                },
-                dismissButton = {
-                    TextButton(onClick = { showAppUpdateDialog = false }) { Text("Пізніше") }
-                }
+                    },
+                    confirmButton = {
+                        Button(
+                            enabled = !appUpdateStartingDownload,
+                            onClick = {
+                                showAppUpdateDialog = false
+                                scope.launch {
+                                    appUpdateStartingDownload = true
+                                    try {
+                                        appUpdateDownloadState = onStartAppUpdateDownload(release)
+                                    } finally {
+                                        appUpdateStartingDownload = false
+                                    }
+                                }
+                            }
+                        ) { Text(if (appUpdateStartingDownload) "Завантаження…" else "Оновити") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAppUpdateDialog = false }) { Text("Пізніше") }
+                    }
+                )
+            }
+            AppUpdateCheckResult.UpToDate -> AlertDialog(
+                onDismissRequest = { showAppUpdateDialog = false },
+                title = { Text("Оновлення не потрібне") },
+                text = { Text("Встановлено останню версію MojaSzkola: ${BuildConfig.VERSION_NAME}.") },
+                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text("Закрити") } }
             )
-        } else {
-            showAppUpdateDialog = false
+            is AppUpdateCheckResult.Failed -> AlertDialog(
+                onDismissRequest = { showAppUpdateDialog = false },
+                title = { Text("Не вдалося перевірити оновлення") },
+                text = { Text(result.message) },
+                confirmButton = { TextButton(onClick = { showAppUpdateDialog = false }) { Text("Закрити") } }
+            )
+            null -> showAppUpdateDialog = false
         }
     }
     reauthQueue.getOrNull(reauthIndex)?.let { account ->
