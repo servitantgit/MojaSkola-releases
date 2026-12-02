@@ -2,10 +2,10 @@ name: Android
 
 on:
   push:
-    branches: [main, fix/session-cookie-repersist, fix/account-logout-vs-remove]
+    branches: [main]
     tags: ["v*"]
   pull_request:
-    branches: [main, feature/release-candidate-update-channel, fix/session-cookie-repersist]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,47 +28,79 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Determine release metadata
+        id: release
+        shell: bash
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          publish=false
+          version=""
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            version="${GITHUB_REF_NAME#v}"
+            publish=true
+          elif [[ "$GITHUB_REF" == "refs/heads/main" && "$COMMIT_MESSAGE" == *"[publish-release]"* ]]; then
+            version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+            publish=true
+          fi
+          if [[ "$publish" == "true" && ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release version: $version"
+            exit 1
+          fi
+          echo "publish=$publish" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
       - name: Prepare release signing key
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.publish == 'true'
         env:
           KEYSTORE_BASE64: ${{ secrets.MOJASZKOLA_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.MOJASZKOLA_KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.MOJASZKOLA_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.MOJASZKOLA_KEY_ALIAS }}
         shell: bash
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "Missing MOJASZKOLA_KEYSTORE_BASE64 secret"; exit 1; }
-          test -n "${{ secrets.MOJASZKOLA_KEYSTORE_PASSWORD }}" || { echo "Missing MOJASZKOLA_KEYSTORE_PASSWORD secret"; exit 1; }
+          test -n "$KEYSTORE_PASSWORD" || { echo "Missing MOJASZKOLA_KEYSTORE_PASSWORD secret"; exit 1; }
+          KEY_PASSWORD="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+          KEY_ALIAS="${KEY_ALIAS:-mojaszkola}"
           mkdir -p "$RUNNER_TEMP/signing"
-          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing/release.jks"
           echo "ORG_GRADLE_PROJECT_RELEASE_STORE_FILE=$RUNNER_TEMP/signing/release.jks" >> "$GITHUB_ENV"
-          echo "ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=${{ secrets.MOJASZKOLA_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
-          echo "ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=mojaszkola" >> "$GITHUB_ENV"
-          echo "ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=${{ secrets.MOJASZKOLA_KEYSTORE_PASSWORD }}" >> "$GITHUB_ENV"
+          printf 'ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD=%s\n' "$KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          printf 'ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS=%s\n' "$KEY_ALIAS" >> "$GITHUB_ENV"
+          printf 'ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD=%s\n' "$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build and run unit tests
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+          if [[ "${{ steps.release.outputs.publish }}" == "true" ]]; then
             ./gradlew assembleRelease testDebugUnitTest
           else
             ./gradlew assembleDebug testDebugUnitTest
           fi
 
       - name: Verify signed release APK
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.publish == 'true'
+        env:
+          RELEASE_VERSION: ${{ steps.release.outputs.version }}
+        shell: bash
         run: |
           APK="app/build/outputs/apk/release/app-release.apk"
           test -f "$APK"
           jarsigner -verify -verbose -certs "$APK"
           mkdir -p release
-          cp "$APK" "release/mojaszkola-${GITHUB_REF_NAME#v}.apk"
+          cp "$APK" "release/mojaszkola-$RELEASE_VERSION.apk"
+          sha256sum "release/mojaszkola-$RELEASE_VERSION.apk" > "release/mojaszkola-$RELEASE_VERSION.apk.sha256"
 
       - name: Publish GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
+        if: steps.release.outputs.publish == 'true' && (github.ref_type == 'branch' || !contains(github.event.head_commit.message, '[publish-release]'))
         uses: softprops/action-gh-release@v2
         with:
-          name: MojaSzkola ${{ github.ref_name }}
-          prerelease: ${{ contains(github.ref_name, '-rc.') }}
+          tag_name: v${{ steps.release.outputs.version }}
+          name: MojaSzkola ${{ steps.release.outputs.version }}
+          prerelease: ${{ contains(steps.release.outputs.version, '-rc.') }}
           generate_release_notes: true
-          files: release/*.apk
+          files: release/*
 
       - name: Upload unit test report
         if: failure()
