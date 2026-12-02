@@ -35,7 +35,7 @@ class LibrusSessionPersistence(
     fun restoreSession(gatewayUrl: HttpUrl): Boolean {
         return try {
             val snapshot = store.load() ?: run {
-                Log.w("MojaSzkolaAuth", "Session snapshot missing")
+                logWarning("Session snapshot missing")
                 return false
             }
             val cookies = codec.decode(snapshot)
@@ -43,15 +43,21 @@ class LibrusSessionPersistence(
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
                 true
             } else {
-                Log.w("MojaSzkolaAuth", "Session snapshot does not contain a complete session")
+                logWarning("Session snapshot does not contain a complete session")
                 clear()
                 false
             }
         } catch (error: Exception) {
-            Log.w("MojaSzkolaAuth", "Session snapshot restore failed: " + error::class.simpleName)
+            logWarning("Session snapshot restore failed: " + error::class.simpleName)
             clear()
             false
         }
+    }
+
+    private fun logWarning(message: String) {
+        // android.util.Log is unavailable in local JVM unit tests; diagnostics
+        // must never change session restore behavior if the logger is unavailable.
+        runCatching { Log.w("MojaSzkolaAuth", message) }
     }
 
     fun clear() {
