@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -219,28 +221,53 @@ private fun TimetableContent(
     weekStart: String, currentWeekStart: String, onWeekChange: (String) -> Unit
 ) {
     var selectedSubstitution by remember { mutableStateOf<pl.mojaszkola.app.protocol.LibrusTimetableLesson?>(null) }
+    val monday = remember(weekStart) {
+        runCatching { LocalDate.parse(weekStart) }.getOrElse { LocalDate.now().with(DayOfWeek.MONDAY) }
+    }
+    val today = LocalDate.now()
+    val defaultDay = today.takeIf { !it.isBefore(monday) && !it.isAfter(monday.plusDays(4)) } ?: monday
+    var selectedDay by remember(weekStart) { mutableStateOf(defaultDay) }
+    val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ")
+    val weekdayDates = (0L..4L).map(monday::plusDays)
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SectionHeading("Розклад на тиждень")
+        SectionHeading("Розклад")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(enabled = !loading, onClick = {
-                runCatching { LocalDate.parse(weekStart).minusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
+                runCatching { monday.minusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
             }) { Text("‹") }
             OutlinedButton(enabled = !loading && weekStart != currentWeekStart, onClick = { onWeekChange(currentWeekStart) }) {
                 Text("Поточний")
             }
             OutlinedButton(enabled = !loading, onClick = {
-                runCatching { LocalDate.parse(weekStart).plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
+                runCatching { monday.plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
             }) { Text("›") }
         }
         Text("Тиждень від $weekStart", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            weekdayDates.forEachIndexed { index, date ->
+                FilterChip(
+                    selected = selectedDay == date,
+                    onClick = { selectedDay = date },
+                    enabled = !loading,
+                    label = { Text("${dayLabels[index]} ${date.format(DateTimeFormatter.ofPattern("dd.MM"))}") }
+                )
+            }
+        }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
-        val days = timetable?.days?.toSortedMap().orEmpty()
-        if (!loading && days.isEmpty() && status.isNullOrBlank()) EmptyState("На цей тиждень уроків не знайдено.")
-        days.forEach { (date, lessons) ->
+
+        val days = timetable?.days.orEmpty()
+        val lessons = days[selectedDay.toString()].orEmpty()
+        if (!loading && days.isEmpty() && status.isNullOrBlank()) {
+            EmptyState("На цей тиждень уроків не знайдено.")
+        } else {
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(formatDay(date), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text(formatDay(selectedDay.toString()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     if (lessons.isEmpty()) Text("Уроків немає", style = MaterialTheme.typography.bodySmall)
                     lessons.sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.start })).forEachIndexed { index, lesson ->
                         if (index > 0) HorizontalDivider()
@@ -313,7 +340,6 @@ private fun TimetableContent(
         )
     }
 }
-
 @Composable
 private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
     var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
