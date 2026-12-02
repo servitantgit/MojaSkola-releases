@@ -384,10 +384,19 @@ class AppContainer(
         if (displayName.isNotBlank()) librusAccountRegistry.updateDisplayName(accountId, displayName)
     }
 
-    /** Removes one account without touching any other account's session or cache. */
+    /** Ends one account's authenticated session but retains its registry entry and offline cache. */
+    fun logoutLibrusAccount(accountId: String) {
+        require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
+            "Unknown Librus account"
+        }
+        accountCoordinator(LibrusAccountId.fromValue(accountId)).logout()
+    }
+
+    /** Permanently removes one account, its authenticated session, and its offline cache. */
     fun removeLibrusAccount(accountId: String) {
         val id = LibrusAccountId.fromValue(accountId)
-        accountCoordinator(id).logout()
+        if (librusAccountRegistry.snapshot().accounts.none { it.accountId == accountId }) return
+        logoutLibrusAccount(accountId)
         val scoped = accountScopedModuleCache(id)
         listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
         accountRuntimes.remove(id)
