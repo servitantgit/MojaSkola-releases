@@ -1,9 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.21] - 2026-12-02
 
 - Simplify the timetable view by removing the duplicate page title and lesson counts while keeping week and day dates.
 - Move synchronization diagnostics exclusively to Settings and collapse the details until the user expands the card; top-align the dashboard/settings content.
+- Bump Android `versionName` to `0.1.21` and `versionCode` to `23`.
+
+## [Unreleased]
 
 ## [0.1.20] - 2026-12-02
 
