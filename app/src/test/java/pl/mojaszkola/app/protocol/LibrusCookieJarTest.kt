@@ -81,6 +81,26 @@ class LibrusCookieJarTest {
     }
 
     @Test
+    fun notifiesOnlyWhenRequiredSessionCookieStateChanges() {
+        var notifications = 0
+        jar.setSessionCookieChangeListener { notifications++ }
+        val sessionA = cookie("DZIENNIKSID", "session-a", "librus.pl")
+        val sessionB = cookie("SDZIENNIKSID", "session-b", "librus.pl")
+
+        jar.saveFromResponse(apiUrl, listOf(sessionA, sessionB))
+        assertEquals(1, notifications)
+
+        jar.saveFromResponse(apiUrl, listOf(sessionA, sessionB))
+        assertEquals(1, notifications)
+
+        jar.saveFromResponse(apiUrl, listOf(cookie("analytics", "x", "librus.pl")))
+        assertEquals(1, notifications)
+
+        jar.saveFromResponse(apiUrl, listOf(cookie("DZIENNIKSID", "rotated", "librus.pl")))
+        assertEquals(2, notifications)
+    }
+
+    @Test
     fun replacesSameCookieIdentityAndCanClearSession() {
         jar.saveFromResponse(apiUrl, listOf(cookie("state", "old", "librus.pl")))
         jar.saveFromResponse(apiUrl, listOf(cookie("state", "new", "librus.pl")))

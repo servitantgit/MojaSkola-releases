@@ -38,6 +38,7 @@ class LibrusAuthenticationCoordinator(
             is CatalogLoadResult.Cached -> result.catalog
             is CatalogLoadResult.Failed -> throw IOException(result.reason)
         }
+        sessionPersistence.beginLoginAttempt()
         val session = loginAction.login(catalog, login, password)
         try {
             sessionPersistence.persistEstablishedSession(session.gatewayUrl)

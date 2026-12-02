@@ -40,7 +40,7 @@ The login client and transport do not persist credentials or cookies directly. `
 
 The codec produces plaintext and must be passed to `EncryptedSessionStore`, never written directly to disk. `LibrusCookieJar.snapshotCookies()` returns a defensive copy. `restoreCookies()` validates the entire candidate collection before replacing the live jar, so a bad cookie cannot partially mutate an existing session. OkHttp continues to enforce host-only/domain, path, expiry, and Secure matching when cookies are sent.
 
-The persistence service is app-scoped and is called by `LibrusAuthenticationCoordinator` only after `LibrusLoginClient` confirms both required session cookies against the final gateway URL. The current UI reports successful authentication only after encrypted persistence returns successfully. On launch it invokes local snapshot restoration and distinguishes restored, absent, and catalog-unavailable states. The restored state is not represented as server-validated. Logout clears the cookie jar and encrypted snapshot. No credentials are included in the snapshot.
+The persistence service is account-scoped. `LibrusAuthenticationCoordinator` writes the initial snapshot after `LibrusLoginClient` confirms both required session cookies against the final gateway URL; subsequent writes are triggered only by a change to the required session cookies in `LibrusCookieJar`. The current UI reports successful authentication only after encrypted persistence returns successfully. On launch it invokes local snapshot restoration and distinguishes restored, absent, and catalog-unavailable states. The restored state is not represented as server-validated. Logout clears the cookie jar and encrypted snapshot. No credentials are included in the snapshot.
 
 ## Authentication transport
 
@@ -82,3 +82,13 @@ The validator reads only enough structure to establish that the protected direct
 ## Profile integration
 
 After a successful login or a restored session that has been validated by the protected `me` endpoint, the Compose screen requests the current profile on `Dispatchers.IO`. `AppContainer.loadLibrusProfile()` refreshes or reuses the validated protocol catalog, builds the declared `me` request, and executes it through the same application-scoped cookie jar and bounded authentication transport. The UI displays only the optional `User.FirstName` + `User.LastName` combination and never renders raw JSON or undocumented account fields. HTTP 401 triggers local logout; unavailable and unknown outcomes preserve the saved session. The response is held in memory only; local profile caching is not implemented.
+
+
+## Session cookie snapshot refresh
+
+The in-memory `LibrusCookieJar` compares the required `DZIENNIKSID` and `SDZIENNIKSID` cookie state before and after each trusted Librus response. A change is detected by cookie identity (name, domain, path) and value, host-only flag, expiry, Secure, and HttpOnly attributes. The jar notifies its account-scoped `LibrusSessionPersistence` listener once per response, after releasing the jar monitor. The persistence service writes an encrypted snapshot only when both required cookies still match the known trusted gateway. Identical session cookies, unrelated cookies, and ordinary successful responses do not cause writes. Restoring a snapshot establishes the gateway for subsequent change-driven updates; restoring cookies itself does not trigger a write. A validation HTTP 401 still clears the session, while network, ambiguous, and HTTP 5xx validation outcomes preserve the snapshot. Module cache behavior is unchanged.
+
+
+## Account logout and removal
+
+The **Log out** action clears the selected account's cookie jar and encrypted session snapshot only. It retains the account registry entry and that account's offline module cache. **Remove account** is a separate, explicitly confirmed action that also clears the account-scoped module cache and removes the registry entry. Operations are isolated to the selected account. A fresh local installation uses the ordinary Librus login flow; no session migration is required.

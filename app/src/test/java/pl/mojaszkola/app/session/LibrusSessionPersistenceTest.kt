@@ -2,7 +2,6 @@ package pl.mojaszkola.app.session
 
 import java.util.Base64
 import okhttp3.Cookie
-import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,20 +16,12 @@ class LibrusSessionPersistenceTest {
     fun persistsAndRestoresOnlyAnEstablishedSession() {
         val sourceJar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
         val sourceStore = memoryStore()
-        val persistence = LibrusSessionPersistence(
-            sourceStore,
-            LibrusCookieSnapshotCodec(),
-            sourceJar
-        )
+        val persistence = LibrusSessionPersistence(sourceStore, LibrusCookieSnapshotCodec(), sourceJar)
 
         persistence.persistEstablishedSession(gateway)
 
         val restoredJar = LibrusCookieJar()
-        val restored = LibrusSessionPersistence(
-            sourceStore,
-            LibrusCookieSnapshotCodec(),
-            restoredJar
-        )
+        val restored = LibrusSessionPersistence(sourceStore, LibrusCookieSnapshotCodec(), restoredJar)
         assertTrue(restored.restoreSession(gateway))
         assertTrue(restoredJar.hasRequiredSessionCookies(gateway))
         assertEquals(2, restoredJar.storedCookieCount())
@@ -43,40 +34,60 @@ class LibrusSessionPersistenceTest {
         val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
 
         assertTrue(persistence.restoreSession(gateway))
-
         jar.clear()
         assertTrue(persistence.restoreSession(gateway))
         assertTrue(jar.hasRequiredSessionCookies(gateway))
     }
 
     @Test
-    fun persistsRotatedSessionCookiesAfterAuthenticatedResponses() {
-        val store = memoryStore()
+    fun automaticallyPersistsChangedSessionCookiesButNotUnrelatedOrIdenticalCookies() {
+        val storage = CountingStorage()
+        val store = EncryptedSessionStore(storage, Base64TestCipher())
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
         val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
         persistence.persistEstablishedSession(gateway)
+        val initialWrites = storage.writeCount
 
-        jar.saveFromResponse(gateway, listOf(
-            Cookie.Builder().name("DZIENNIKSID").value("rotated-session")
-                .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
-        ))
-        assertTrue(persistence.persistIfEstablishedSession(gateway))
+        jar.saveFromResponse(gateway, listOf(cookie("analytics", "one", "librus.pl")))
+        jar.saveFromResponse(gateway, listOf(sessionCookie("DZIENNIKSID", "session-a")))
+        assertEquals(initialWrites, storage.writeCount)
+
+        jar.saveFromResponse(gateway, listOf(sessionCookie("DZIENNIKSID", "rotated-session")))
+        assertEquals(initialWrites + 1, storage.writeCount)
 
         jar.clear()
         assertTrue(persistence.restoreSession(gateway))
-        assertEquals("rotated-session", jar.loadForRequest(gateway).first { it.name == "DZIENNIKSID" }.value)
+        assertEquals(
+            "rotated-session",
+            jar.loadForRequest(gateway).first { it.name == "DZIENNIKSID" }.value
+        )
+    }
+
+    @Test
+    fun doesNotPersistCookiesUntilLoginIsConfirmed() {
+        val storage = CountingStorage()
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(
+            EncryptedSessionStore(storage, Base64TestCipher()),
+            LibrusCookieSnapshotCodec(),
+            jar
+        )
+        persistence.persistEstablishedSession(gateway)
+        val initialWrites = storage.writeCount
+
+        persistence.beginLoginAttempt()
+        jar.clear()
+        jar.saveFromResponse(gateway, requiredCookies())
+
+        assertEquals(initialWrites, storage.writeCount)
+        persistence.persistEstablishedSession(gateway)
+        assertEquals(initialWrites + 1, storage.writeCount)
     }
 
     @Test
     fun refusesToPersistIncompleteSession() {
-        val jar = LibrusCookieJar().apply {
-            restoreCookies(listOf(sessionCookie("DZIENNIKSID")))
-        }
-        val persistence = LibrusSessionPersistence(
-            memoryStore(),
-            LibrusCookieSnapshotCodec(),
-            jar
-        )
+        val jar = LibrusCookieJar().apply { restoreCookies(listOf(sessionCookie("DZIENNIKSID", "only-one"))) }
+        val persistence = LibrusSessionPersistence(memoryStore(), LibrusCookieSnapshotCodec(), jar)
 
         val error = runCatching { persistence.persistEstablishedSession(gateway) }.exceptionOrNull()
 
@@ -123,20 +134,31 @@ class LibrusSessionPersistenceTest {
     }
 
     private fun requiredCookies(): List<Cookie> =
-        listOf(sessionCookie("DZIENNIKSID"), sessionCookie("SDZIENNIKSID"))
+        listOf(sessionCookie("DZIENNIKSID", "session-a"), sessionCookie("SDZIENNIKSID", "session-b"))
 
-    private fun sessionCookie(name: String): Cookie =
-        Cookie.Builder().name(name).value("synthetic-session").hostOnlyDomain("synergia.librus.pl")
+    private fun sessionCookie(name: String, value: String): Cookie =
+        Cookie.Builder().name(name).value(value).hostOnlyDomain("synergia.librus.pl")
             .path("/").secure().httpOnly().build()
+
+    private fun cookie(name: String, value: String, domain: String): Cookie =
+        Cookie.Builder().name(name).value(value).domain(domain).path("/").secure().build()
 
     private fun memoryStore(): EncryptedSessionStore =
         EncryptedSessionStore(MemoryStorage(), Base64TestCipher())
 
-    private class MemoryStorage : EncryptedValueStorage {
+    private open class MemoryStorage : EncryptedValueStorage {
         var value: String? = null
         override fun write(value: String) { this.value = value }
         override fun read(): String? = value
         override fun delete() { value = null }
+    }
+
+    private class CountingStorage : MemoryStorage() {
+        var writeCount = 0
+        override fun write(value: String) {
+            writeCount++
+            super.write(value)
+        }
     }
 
     private class Base64TestCipher : SessionCipher {

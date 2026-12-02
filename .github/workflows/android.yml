@@ -2,10 +2,10 @@ name: Android
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/session-cookie-repersist, fix/account-logout-vs-remove]
     tags: ["v*"]
   pull_request:
-    branches: [main]
+    branches: [main, feature/release-candidate-update-channel, fix/session-cookie-repersist]
   workflow_dispatch:
 
 permissions:

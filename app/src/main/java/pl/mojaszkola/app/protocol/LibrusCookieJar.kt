@@ -13,27 +13,42 @@ import okhttp3.HttpUrl
 class LibrusCookieJar : CookieJar {
     private val cookies = mutableListOf<Cookie>()
 
-    @Synchronized
+    @Volatile
+    private var sessionCookieChangeListener: (() -> Unit)? = null
+
+    /** Installs the account-scoped listener used to persist changed session cookies. */
+    fun setSessionCookieChangeListener(listener: (() -> Unit)?) {
+        sessionCookieChangeListener = listener
+    }
+
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         if (!isTrustedLibrusUrl(url)) return
 
-        val now = System.currentTimeMillis()
-        this.cookies.removeAll { it.expiresAt <= now }
+        val sessionCookiesChanged = synchronized(this) {
+            val before = sessionCookieState()
+            val now = System.currentTimeMillis()
+            this.cookies.removeAll { it.expiresAt <= now }
 
-        cookies.forEach { cookie ->
-            if (!isTrustedCookieDomain(cookie.domain) || !cookieMatchesResponseHost(cookie, url)) {
-                return@forEach
-            }
+            cookies.forEach { cookie ->
+                if (!isTrustedCookieDomain(cookie.domain) || !cookieMatchesResponseHost(cookie, url)) {
+                    return@forEach
+                }
 
-            this.cookies.removeAll {
-                it.name == cookie.name &&
-                    it.domain == cookie.domain &&
-                    it.path == cookie.path
+                this.cookies.removeAll {
+                    it.name == cookie.name &&
+                        it.domain == cookie.domain &&
+                        it.path == cookie.path
+                }
+                if (cookie.expiresAt > now) {
+                    this.cookies.add(cookie)
+                }
             }
-            if (cookie.expiresAt > now) {
-                this.cookies.add(cookie)
-            }
+            before != sessionCookieState()
         }
+
+        // Do not call persistence while holding the jar monitor. A callback may
+        // take a defensive snapshot and must not block other OkHttp cookie work.
+        if (sessionCookiesChanged) sessionCookieChangeListener?.invoke()
     }
 
     @Synchronized
@@ -90,6 +105,14 @@ class LibrusCookieJar : CookieJar {
         return cookies.size
     }
 
+    private fun sessionCookieState(): Map<CookieIdentity, SessionCookieState> =
+        cookies.asSequence()
+            .filter { it.name in REQUIRED_SESSION_COOKIES }
+            .associate {
+                CookieIdentity(it.name, it.domain, it.path) to
+                    SessionCookieState(it.value, it.hostOnly, it.expiresAt, it.secure, it.httpOnly)
+            }
+
     private fun cookieMatchesResponseHost(cookie: Cookie, url: HttpUrl): Boolean =
         if (cookie.hostOnly) {
             cookie.domain == url.host
@@ -116,6 +139,14 @@ class LibrusCookieJar : CookieJar {
     }
 
     private data class CookieIdentity(val name: String, val domain: String, val path: String)
+
+    private data class SessionCookieState(
+        val value: String,
+        val hostOnly: Boolean,
+        val expiresAt: Long,
+        val secure: Boolean,
+        val httpOnly: Boolean
+    )
 
     companion object {
         val REQUIRED_SESSION_COOKIES = setOf("DZIENNIKSID", "SDZIENNIKSID")

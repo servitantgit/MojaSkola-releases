@@ -77,6 +77,19 @@ class LibrusAccountRegistryTest {
     }
 
     @Test
+    fun removingNonActiveAccountKeepsCurrentSelection() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        val first = registry.add("one")
+        val firstId = first.activeAccountId!!
+        val secondId = registry.add("two").activeAccountId!!
+
+        val result = registry.remove(firstId)
+
+        assertEquals(secondId, result.activeAccountId)
+        assertEquals(listOf(secondId), result.accounts.map { it.accountId })
+    }
+
+    @Test
     fun removingLastAccountClearsActiveSelection() {
         val registry = LibrusAccountRegistry(MemoryStorage())
         val added = registry.add("one")

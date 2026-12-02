@@ -14,26 +14,59 @@ class LibrusSessionPersistence(
     private val codec: LibrusCookieSnapshotCodec,
     private val cookieJar: LibrusCookieJar
 ) {
-    fun persistEstablishedSession(gatewayUrl: HttpUrl) {
-        check(cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
-            "Cannot persist an incomplete Librus session"
+    @Volatile
+    private var gatewayUrl: HttpUrl? = null
+
+    private val persistenceLock = Any()
+    private var lastPersistedSnapshot: String? = null
+
+    init {
+        cookieJar.setSessionCookieChangeListener {
+            persistChangedSessionCookies()
         }
-        store.save(codec.encode(cookieJar.snapshotCookies()))
     }
 
-    /** Saves refreshed cookies after an authenticated response without treating a partial jar as a session. */
-    fun persistIfEstablishedSession(gatewayUrl: HttpUrl): Boolean {
-        if (!cookieJar.hasRequiredSessionCookies(gatewayUrl)) return false
-        store.save(codec.encode(cookieJar.snapshotCookies()))
-        return true
+    /** Prevents an old account gateway from persisting cookies mid-way through a new login. */
+    fun beginLoginAttempt() {
+        synchronized(persistenceLock) {
+            gatewayUrl = null
+        }
+    }
+
+    fun persistEstablishedSession(gatewayUrl: HttpUrl) {
+        synchronized(persistenceLock) {
+            this.gatewayUrl = gatewayUrl
+            check(cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
+                "Cannot persist an incomplete Librus session"
+            }
+            val snapshot = codec.encode(cookieJar.snapshotCookies())
+            store.save(snapshot)
+            lastPersistedSnapshot = snapshot
+        }
+    }
+
+    /**
+     * Persists a changed session-cookie set only when both required cookies
+     * still match the last known trusted gateway. Unrelated response cookies
+     * and ordinary 2xx responses never trigger a snapshot write.
+     */
+    private fun persistChangedSessionCookies(): Boolean = synchronized(persistenceLock) {
+        val gateway = gatewayUrl ?: return@synchronized false
+        if (!cookieJar.hasRequiredSessionCookies(gateway)) return@synchronized false
+        val snapshot = codec.encode(cookieJar.snapshotCookies())
+        if (snapshot == lastPersistedSnapshot) return@synchronized false
+        store.save(snapshot)
+        lastPersistedSnapshot = snapshot
+        true
     }
 
     /**
      * Restores a complete session atomically. Invalid, expired, corrupt, or
      * incomplete snapshots are discarded rather than partially installed.
      */
-    fun restoreSession(gatewayUrl: HttpUrl): Boolean {
-        return try {
+    fun restoreSession(gatewayUrl: HttpUrl): Boolean = synchronized(persistenceLock) {
+        this.gatewayUrl = gatewayUrl
+        try {
             val snapshot = store.load() ?: run {
                 // The application-scoped account runtime can still hold a valid session
                 // after an Activity recreation or a failed snapshot write.
@@ -44,11 +77,12 @@ class LibrusSessionPersistence(
                     } catch (error: Exception) {
                         logWarning("Session snapshot recovery write failed: " + error::class.simpleName)
                     }
-                    return true
+                    return@synchronized true
                 }
                 logWarning("Session snapshot missing")
-                return false
+                return@synchronized false
             }
+            lastPersistedSnapshot = snapshot
             val cookies = codec.decode(snapshot)
             cookieJar.restoreCookies(cookies)
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
@@ -72,7 +106,11 @@ class LibrusSessionPersistence(
     }
 
     fun clear() {
-        cookieJar.clear()
-        store.clear()
+        synchronized(persistenceLock) {
+            gatewayUrl = null
+            lastPersistedSnapshot = null
+            cookieJar.clear()
+            store.clear()
+        }
     }
 }
