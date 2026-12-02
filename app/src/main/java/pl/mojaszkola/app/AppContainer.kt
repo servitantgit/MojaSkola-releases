@@ -14,8 +14,6 @@ import pl.mojaszkola.app.data.AndroidKeystoreCacheCipher
 import pl.mojaszkola.app.data.EncryptedModuleCache
 import pl.mojaszkola.app.data.MojaSzkolaCacheDatabase
 import pl.mojaszkola.app.data.RoomModuleCacheStorage
-import java.io.File
-import pl.mojaszkola.app.protocol.FileCatalogCache
 import pl.mojaszkola.app.protocol.LibrusAuthenticationCoordinator
 import pl.mojaszkola.app.protocol.LibrusAuthenticationTransport
 import pl.mojaszkola.app.protocol.LibrusClassRepository
@@ -40,7 +38,6 @@ import pl.mojaszkola.app.protocol.LibrusProfileResult
 import pl.mojaszkola.app.protocol.LibrusProfileCache
 import pl.mojaszkola.app.protocol.LibrusProfile
 import pl.mojaszkola.app.protocol.LibrusSessionValidator
-import pl.mojaszkola.app.protocol.OkHttpCatalogTransport
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -64,7 +61,6 @@ data class CachedLibrusDashboard(
 
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
 class AppContainer(
-    filesDirectory: File,
     applicationContext: Context
 ) {
     val cacheDatabase: MojaSzkolaCacheDatabase by lazy {
@@ -99,10 +95,11 @@ class AppContainer(
     }
 
     val protocolCatalogRepository: ProtocolCatalogRepository by lazy {
-        ProtocolCatalogRepository(
-            transport = OkHttpCatalogTransport(),
-            cache = FileCatalogCache(File(filesDirectory, "protocol/catalog-cache.json"))
-        )
+        ProtocolCatalogRepository {
+            applicationContext.assets.open("protocol/librus-protocol.json")
+                .bufferedReader(Charsets.UTF_8)
+                .use { it.readText() }
+        }
     }
 
     val encryptedSessionStore: EncryptedSessionStore by lazy {
