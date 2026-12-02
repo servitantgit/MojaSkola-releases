@@ -24,7 +24,8 @@ class LibrusAuthenticationCoordinator(
     private val sessionPersistence: LibrusSessionPersistence,
     private val validateSession: (ProtocolCatalog) -> LibrusSessionValidationResult = {
         LibrusSessionValidationResult.Unknown
-    }
+    },
+    private val loadCachedCatalog: () -> CatalogLoadResult = loadCatalog
 ) {
     @Throws(IOException::class, LibrusLoginRejectedException::class, LibrusSessionNotEstablishedException::class)
     fun login(login: String, password: String): LibrusLoginSession {
@@ -70,7 +71,7 @@ class LibrusAuthenticationCoordinator(
 
     /** Local-only restore retained for explicit callers; it makes no server-validity claim. */
     fun restoreSession(): SessionRestoreResult {
-        val catalog = availableCatalog() ?: return if (lastCatalogFailed) {
+        val catalog = availableCatalog(loadCachedCatalog) ?: return if (lastCatalogFailed) {
             SessionRestoreResult.CatalogUnavailable
         } else {
             SessionRestoreResult.NoSavedSession
@@ -85,9 +86,9 @@ class LibrusAuthenticationCoordinator(
 
     private var lastCatalogFailed = false
 
-    private fun availableCatalog(): ProtocolCatalog? {
+    private fun availableCatalog(loader: () -> CatalogLoadResult = loadCatalog): ProtocolCatalog? {
         lastCatalogFailed = false
-        return when (val result = loadCatalog()) {
+        return when (val result = loader()) {
             is CatalogLoadResult.Updated -> result.catalog
             is CatalogLoadResult.NotModified -> result.catalog
             is CatalogLoadResult.Cached -> result.catalog
