@@ -356,7 +356,7 @@ private fun MojaSzkolaApp(
             Column(
                 Modifier.fillMaxSize().padding(contentPadding).verticalScroll(rememberScrollState()).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+                verticalArrangement = Arrangement.Top
             ) {
                 Text("MojaSzkola", style = MaterialTheme.typography.headlineMedium)
                 Spacer(Modifier.height(24.dp))

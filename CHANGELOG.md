@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Move synchronization diagnostics exclusively to Settings and collapse the details until the user expands the card; top-align the dashboard/settings content.
+
 ## [0.1.20] - 2026-12-02
 
 - Renew idle Librus Synergia sessions through the `/refreshToken` flow before foreground sync; verify the returned `oauth_token`, persist rotated auth cookies, discard expired cookies individually during restore, and retry one mid-sync 401 without immediately forcing password login.

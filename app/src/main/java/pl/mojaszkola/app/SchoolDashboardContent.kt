@@ -74,7 +74,6 @@ internal fun SchoolDashboardContent(
     onDarkThemeChange: (Boolean) -> Unit
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
             1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
@@ -82,7 +81,7 @@ internal fun SchoolDashboardContent(
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 childName, restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, onRefreshAll, darkTheme, onDarkThemeChange
+                dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange
             )
         }
     }
@@ -98,11 +97,13 @@ private fun AccountSettingsContent(
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     onRefreshAll: () -> Unit,
+    syncDiagnostics: List<SyncDiagnostic>,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
+        if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -777,23 +778,43 @@ private fun formatFreshness(epochMillis: Long): String {
 
 @Composable
 private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
+    var expanded by remember(items) { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth()) {
         Column(
             Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Проблеми синхронізації", style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
-            items.forEachIndexed { index, item ->
-                if (index > 0) HorizontalDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("Помилка ${item.code} · ${item.module}", fontWeight = FontWeight.SemiBold)
-                    Text(item.accountLabel, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(item.title, style = MaterialTheme.typography.bodyMedium)
-                    Text(item.message, style = MaterialTheme.typography.bodySmall)
-                    Text(item.technicalDetails, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(
+                Modifier.fillMaxWidth().clickable { expanded = !expanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Проблеми синхронізації", style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (items.size == 1) "1 проблема · натисніть, щоб переглянути"
+                        else "${items.size} проблем · натисніть, щоб переглянути",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(if (expanded) "Згорнути ▲" else "Деталі ▼",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary)
+            }
+            if (expanded) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) HorizontalDivider()
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("Помилка ${item.code} · ${item.module}", fontWeight = FontWeight.SemiBold)
+                        Text(item.accountLabel, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                        Text(item.message, style = MaterialTheme.typography.bodySmall)
+                        Text(item.technicalDetails, style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
         }
