@@ -2,10 +2,12 @@
 
 ## [Unreleased]
 
-- Renew idle Librus Synergia sessions through the `/refreshToken` flow before foreground sync; verify the returned `oauth_token`, persist rotated auth cookies, discard expired cookies individually during restore, and retry one mid-sync 401 without immediately forcing password login.
+## [0.1.20] - 2026-12-02
 
+- Renew idle Librus Synergia sessions through the `/refreshToken` flow before foreground sync; verify the returned `oauth_token`, persist rotated auth cookies, discard expired cookies individually during restore, and retry one mid-sync 401 without immediately forcing password login.
 - Add structured synchronization diagnostics with stable three-digit codes, account/module context, user-facing explanations, and safe technical details. Show detected problems in the dashboard without exposing credentials, cookies, URLs, or response bodies.
 - Compact the timetable header: remove duplicate headings, combine the lesson count with the page title, and place week dates and navigation controls in one row to leave more screen space for lessons.
+- Bump Android `versionName` to `0.1.20` and `versionCode` to `22`.
 
 ## [0.1.18] - 2026-12-02
 
