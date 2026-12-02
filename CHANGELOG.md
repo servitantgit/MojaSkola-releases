@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Sort the dashboard's latest-grade preview and each subject's grade list newest-first, placing records without a usable date last.
+
+## [0.1.9] - 2026-12-02
+
+- Point the launcher and round launcher icons directly to the original supplied WebP artwork so Android uses the complete icon image instead of the adaptive foreground wrapper.
+- Keep the original artwork file unchanged; only the manifest icon resource references are updated.
+
+
 ## [0.1.8] - 2026-12-02
 
 - Publish the stable signed APK and SHA-256 checksum through GitHub Releases.
