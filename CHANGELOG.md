@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add an in-app GitHub Releases updater with version-aware release discovery, APK download through Android DownloadManager, optional SHA-256 verification, and the standard Android package installer.
+
 - Bundle the validated Librus protocol catalog in the APK and remove the runtime network dependency on a separate catalog service.
 
 - Make account switching local and cache-first by default; add an opt-in setting to refresh Librus data when switching accounts. Manual and periodic refresh remain independent.
