@@ -5,6 +5,7 @@
 - Add safe synchronization diagnostics distinguishing an existing login-required flag, missing/corrupt/incomplete session snapshots, and confirmed `/Me` authorization failure after token refresh.
 - Include cookie names and remaining TTL only; never expose cookie values, domains, or paths.
 - Track session restore outcomes without changing restore, clear, refresh, or authentication behavior.
+- This release adds diagnostics only; the Librus session lifecycle is unchanged and behavior against a live Librus account has not been tested.
 - Bump Android `versionName` to `0.1.23` and `versionCode` to `25`.
 
 ## [0.1.22] - 2026-12-02
