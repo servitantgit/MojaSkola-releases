@@ -104,7 +104,7 @@ class LibrusGradesRepository(
     }
 
     /**
-     * Loads the optional grade collections implemented by FSC. Point and
+     * Loads optional Librus grade collections. Point and
      * descriptive grades are gated by the school's Units flags; text and
      * behaviour grades are independent collections. Optional source failures
      * never turn a valid standard-grade response into an empty result.
@@ -211,7 +211,7 @@ class LibrusGradesRepository(
         return AdditionalSourceResult(parsed)
     }
 
-    /** Resolves ID-only Subject references using the same directory as FSC. */
+    /** Resolves Subject references represented only by IDs using the global directory. */
     private fun loadSubjectDirectory(target: MutableMap<String, String>) {
         val response = executeEndpoint("subjects") ?: return
         if (response.statusCode !in 200..299 ||
