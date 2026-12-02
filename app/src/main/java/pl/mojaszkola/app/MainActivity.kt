@@ -55,6 +55,7 @@ import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
+import pl.mojaszkola.app.protocol.isUsableForAccountSwitch
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
 
 class MainActivity : ComponentActivity() {
