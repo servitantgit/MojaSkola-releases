@@ -107,7 +107,9 @@ private fun AccountSettingsContent(
         24 -> "раз на добу"
         else -> "вимкнено"
     }
-    Card(Modifier.fillMaxWidth()) {
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
+        Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Text(childName.ifBlank { "Ім’я дитини не отримано" }, style = MaterialTheme.typography.titleMedium)
@@ -143,6 +145,7 @@ private fun AccountSettingsContent(
                     }
             }
         }
+        }
     }
 }
 
@@ -155,7 +158,7 @@ internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Un
         Triple("Завдання", "📚", 3),
         Triple("Ще", "⚙️", 4)
     )
-    NavigationBar(containerColor = Color.White) {
+    NavigationBar(containerColor = Color(0xFFFDFDFF)) {
         tabs.forEach { (label, icon, index) ->
             NavigationBarItem(
                 selected = selectedTab == index,
@@ -386,7 +389,8 @@ private fun TimetableContent(
     val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "НД")
     val weekDates = (0L..6L).map(monday::plusDays)
 
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("Мій розклад", "Уроки на тиждень, день за днем", "🗓️", "${timetable?.days?.values?.flatten()?.count { !it.cancelled } ?: 0} уроків")
         SectionHeading("Розклад")
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             OutlinedButton(enabled = !loading, onClick = {
@@ -538,7 +542,8 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val today = LocalDate.now()
     val workWeek = currentWorkWeekRange(today)
     val visibleGrades = if (onlyCurrentWorkWeek) filterGradesAddedInCurrentWorkWeek(grades, today) else grades
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader("Мої оцінки", "Успіхи з усіх навчальних предметів", "⭐", "${visibleGrades.size} оцінок")
         SectionHeading("Оцінки за предметами")
         FilterChip(
             selected = onlyCurrentWorkWeek,
@@ -560,7 +565,15 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap().forEach { (subject, items) ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(38.dp).background(Color(0xFFE8EBFF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                            Text("📘", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                            Text("${items.size} оцінок", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Оцінка", Modifier.weight(0.22f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Тип / семестр", Modifier.weight(0.48f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -593,7 +606,7 @@ internal fun HomeworkTypeSwitcher(
     onSelected: (String) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(Color(0xFFF4F6FC)).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
@@ -626,7 +639,10 @@ private fun HomeworkContent(
         nearestFirst = selectedKind == "exam" && examsNearestFirst
     )
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        PageHeader(if (selectedKind == "homework") "Час навчатися!" else "Перевір себе!",
+            if (selectedKind == "homework") "Усі завдання в одному місці" else "Майбутні контрольні та тести",
+            if (selectedKind == "homework") "✏️" else "📝", "${selectedItems.size} записів")
         SectionHeading("Домашні та контрольні")
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind == "exam") {
@@ -656,10 +672,17 @@ private fun HomeworkContent(
 @Composable
 private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
     Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f))
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(42.dp).background(if (item.kind == "exam") Color(0xFFFFEAF0) else Color(0xFFFFF0E5), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                    Text(if (item.kind == "exam") "📝" else "✏️", style = MaterialTheme.typography.titleMedium)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.fillMaxWidth())
+                    Text(if (item.kind == "exam") "Контрольна робота" else "Домашнє завдання",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelMedium,
                     color = if (past) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
             }
@@ -670,6 +693,31 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
             }
             if (item.teacher.isNotBlank()) Text("Учитель: ${item.teacher}", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun PageHeader(title: String, subtitle: String, emoji: String, badge: String? = null) {
+    Row(Modifier.fillMaxWidth().background(
+        Brush.linearGradient(listOf(Color(0xFFE9EDFF), Color(0xFFF2EEFF))),
+        RoundedCornerShape(22.dp)
+    ).padding(17.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(52.dp).background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center) {
+            Text(emoji, style = MaterialTheme.typography.headlineSmall)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
+                color = Color(0xFF26347F))
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF626E9A))
+        }
+        badge?.let {
+            Box(Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
+                Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
+                    color = Color(0xFF5368E8))
+            }
         }
     }
 }

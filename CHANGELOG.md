@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Extend the child-friendly dashboard styling across timetable, grades, homework/tests, and account settings while preserving existing navigation and data behavior.
+
 ## [0.1.14] - 2026-12-02
 
 - Make the dashboard's daily plan time-aware: completed and cancelled lessons are no longer counted as remaining, and the card updates while the app stays open.
