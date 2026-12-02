@@ -167,6 +167,18 @@ class LibrusAuthenticationCoordinatorTest {
         assertTrue(saved.restoreSession(gateway))
     }
 
+
+    @Test
+    fun onlyRestorableSessionOutcomesAllowAccountSwitch() {
+        assertTrue(SessionRestoreResult.RestoredLocally.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.RestoredAndValidated.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.SessionValidationUnavailable.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.SessionValidationUnknown.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.NoSavedSession.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.SessionExpired.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.CatalogUnavailable.isUsableForAccountSwitch())
+    }
+
     private fun persistence(jar: LibrusCookieJar): LibrusSessionPersistence {
         val storage = object : EncryptedValueStorage {
             var value: String? = null
