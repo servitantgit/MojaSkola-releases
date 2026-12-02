@@ -18,6 +18,7 @@ class LibrusSessionPersistence(
     private var gatewayUrl: HttpUrl? = null
 
     private val persistenceLock = Any()
+    private var lastPersistedSnapshot: String? = null
 
     init {
         cookieJar.setSessionCookieChangeListener {
@@ -31,7 +32,9 @@ class LibrusSessionPersistence(
             check(cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
                 "Cannot persist an incomplete Librus session"
             }
-            store.save(codec.encode(cookieJar.snapshotCookies()))
+            val snapshot = codec.encode(cookieJar.snapshotCookies())
+            store.save(snapshot)
+            lastPersistedSnapshot = snapshot
         }
     }
 
@@ -43,7 +46,10 @@ class LibrusSessionPersistence(
     private fun persistChangedSessionCookies(): Boolean = synchronized(persistenceLock) {
         val gateway = gatewayUrl ?: return@synchronized false
         if (!cookieJar.hasRequiredSessionCookies(gateway)) return@synchronized false
-        store.save(codec.encode(cookieJar.snapshotCookies()))
+        val snapshot = codec.encode(cookieJar.snapshotCookies())
+        if (snapshot == lastPersistedSnapshot) return@synchronized false
+        store.save(snapshot)
+        lastPersistedSnapshot = snapshot
         true
     }
 
@@ -52,7 +58,10 @@ class LibrusSessionPersistence(
         synchronized(persistenceLock) {
             this.gatewayUrl = gatewayUrl
             if (!cookieJar.hasRequiredSessionCookies(gatewayUrl)) return false
-            store.save(codec.encode(cookieJar.snapshotCookies()))
+            val snapshot = codec.encode(cookieJar.snapshotCookies())
+            if (snapshot == lastPersistedSnapshot) return false
+            store.save(snapshot)
+            lastPersistedSnapshot = snapshot
             return true
         }
     }
@@ -79,6 +88,7 @@ class LibrusSessionPersistence(
                 logWarning("Session snapshot missing")
                 return false
             }
+            lastPersistedSnapshot = snapshot
             val cookies = codec.decode(snapshot)
             cookieJar.restoreCookies(cookies)
             if (cookieJar.hasRequiredSessionCookies(gatewayUrl)) {
@@ -104,6 +114,7 @@ class LibrusSessionPersistence(
     fun clear() {
         synchronized(persistenceLock) {
             gatewayUrl = null
+            lastPersistedSnapshot = null
             cookieJar.clear()
             store.clear()
         }
