@@ -57,6 +57,28 @@ class LibrusCookieSnapshotCodecTest {
     }
 
     @Test
+    fun describeShowsSessionAndPersistentCookieTtlWithoutValues() {
+        val now = 1_000_000L
+        val snapshot = codec.encode(
+            listOf(
+                Cookie.Builder().name("DZIENNIKSID").value("secret-session-value").domain("librus.pl").build(),
+                Cookie.Builder().name("SDZIENNIKSID").value("another-secret").domain("librus.pl").build(),
+                Cookie.Builder().name("oauth_token").value("secret-oauth-value").domain("librus.pl").expiresAt(now + 840_000).build(),
+                Cookie.Builder().name("old_cookie").value("expired-secret").domain("librus.pl").expiresAt(now - 120_000).build()
+            )
+        )
+        val summary = codec.describe(snapshot, now)
+        assertEquals("DZIENNIKSID:session,SDZIENNIKSID:session,oauth_token:+840s,old_cookie:-120s", summary)
+        assertFalse(summary.contains("secret"))
+        assertFalse(summary.contains("librus.pl"))
+    }
+
+    @Test
+    fun describeReturnsUnparseableForInvalidSnapshot() {
+        assertEquals("unparseable", codec.describe("not-json", 1_000L))
+    }
+
+    @Test
     fun rejectsCookieOutsideLibrusDomain() {
         val snapshot = """{"version":1,"cookies":[{"name":"x","value":"y","domain":"example.com","hostOnly":false,"path":"/","secure":true,"httpOnly":false,"persistent":false}]}"""
 
