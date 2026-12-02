@@ -14,6 +14,9 @@
 
 ## [Unreleased]
 
+- Prevent a single Librus data endpoint's HTTP 401 from expiring the entire account session. Confirm session expiry against the protected `/Me` endpoint; preserve the encrypted session when validation succeeds, is unavailable, or is ambiguous.
+- Add regression coverage proving that a valid `/Me` response preserves the saved encrypted session after a data-endpoint authorization failure.
+
 ## [0.1.14] - 2026-12-02
 
 - Make the dashboard's daily plan time-aware: completed and cancelled lessons are no longer counted as remaining, and the card updates while the app stays open.

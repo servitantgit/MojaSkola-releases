@@ -191,6 +191,25 @@ class LibrusAuthenticationCoordinatorTest {
         assertFalse(SessionRestoreResult.CatalogUnavailable.isUsableForAccountSwitch())
     }
 
+    @Test
+    fun preservesSavedSessionWhenGatewayConfirmsValidAfterModuleUnauthorized() {
+        val jar = LibrusCookieJar()
+        val saved = persistence(jar)
+        jar.restoreCookies(requiredCookies())
+        saved.persistEstablishedSession(gateway)
+        jar.clear()
+        val coordinator = LibrusAuthenticationCoordinator(
+            loadCatalog = { CatalogLoadResult.Cached(catalog, "cached") },
+            loginAction = { _, _, _ -> error("login must not run") },
+            sessionPersistence = saved,
+            validateSession = { LibrusSessionValidationResult.Valid }
+        )
+
+        assertEquals(SessionRestoreResult.RestoredAndValidated, coordinator.restoreAndValidateSession())
+        assertTrue(saved.restoreSession(gateway))
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+    }
+
     private fun persistence(jar: LibrusCookieJar): LibrusSessionPersistence {
         val storage = object : EncryptedValueStorage {
             var value: String? = null

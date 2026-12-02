@@ -581,6 +581,18 @@ class AppContainer(
             librusAccountRegistry.markRequiresLogin(accountId)
             return AccountSyncOutcome.NeedsLogin
         }
+        // A 401 from an individual data feed is not proof that the whole Librus
+        // session expired. Confirm it against the protected /Me gateway endpoint.
+        fun handleUnauthorized(): AccountSyncOutcome =
+            when (accountCoordinator(id).restoreAndValidateSession()) {
+                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> markRequiresLogin()
+                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> AccountSyncOutcome.Unavailable
+            }
         when (accountCoordinator(id).restoreSession()) {
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> Unit
             pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
@@ -596,13 +608,13 @@ class AppContainer(
             is LibrusProfileResult.Success -> {
                 profileResult.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
             }
-            LibrusProfileResult.Unauthorized -> return markRequiresLogin()
+            LibrusProfileResult.Unauthorized -> return handleUnauthorized()
             LibrusProfileResult.Unavailable -> transientFailure = true
             LibrusProfileResult.Unknown -> Unit
         }
         when (loadLibrusClass(accountId)) {
             is LibrusClassResult.Success -> Unit
-            LibrusClassResult.Unauthorized -> return markRequiresLogin()
+            LibrusClassResult.Unauthorized -> return handleUnauthorized()
             LibrusClassResult.Unavailable -> transientFailure = true
             LibrusClassResult.Unknown -> Unit
         }
@@ -611,7 +623,7 @@ class AppContainer(
             is LibrusTimetableResult.Success -> {
                 LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
             }
-            LibrusTimetableResult.Unauthorized -> return markRequiresLogin()
+            LibrusTimetableResult.Unauthorized -> return handleUnauthorized()
             LibrusTimetableResult.Unavailable -> {
                 transientFailure = true
                 emptyMap()
@@ -620,13 +632,13 @@ class AppContainer(
         }
         when (loadLibrusGrades(accountId)) {
             is LibrusGradesResult.Success -> Unit
-            LibrusGradesResult.Unauthorized -> return markRequiresLogin()
+            LibrusGradesResult.Unauthorized -> return handleUnauthorized()
             LibrusGradesResult.Unavailable -> transientFailure = true
             LibrusGradesResult.Unknown -> Unit
         }
         when (loadLibrusHomework(accountId, teacherSubjects)) {
             is LibrusHomeworkResult.Success -> Unit
-            LibrusHomeworkResult.Unauthorized -> return markRequiresLogin()
+            LibrusHomeworkResult.Unauthorized -> return handleUnauthorized()
             LibrusHomeworkResult.Unavailable -> transientFailure = true
             LibrusHomeworkResult.Unknown -> Unit
         }
