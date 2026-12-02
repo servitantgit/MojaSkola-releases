@@ -14,6 +14,11 @@ class ProtocolCatalogRepository(
     private val cache: CatalogCache,
     private val validator: ProtocolCatalogValidator = ProtocolCatalogValidator()
 ) {
+    /** Returns the last validated local catalog without contacting the catalog server. */
+    fun cached(): CatalogLoadResult =
+        readValidCache()?.first?.let { CatalogLoadResult.Cached(it, "Using local catalog cache") }
+            ?: CatalogLoadResult.Failed("No valid local protocol catalog")
+
     fun refresh(): CatalogLoadResult {
         val cached = readValidCache()
         val response = try {
