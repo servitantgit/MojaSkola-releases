@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Restore a child's saved Librus session before changing the active account; if restore fails, keep the previous account and dashboard active.
+- Show distinct account-switch messages for missing sessions, expired sessions, and unavailable protocol catalogs; log only the non-sensitive restore result category.
+
 - Display the complete Monday–Sunday timetable as expandable day sections, with today expanded by default for the current week; retain previous/next/current-week navigation and keep the remaining days available for future clubs and activities.
 
 - Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
