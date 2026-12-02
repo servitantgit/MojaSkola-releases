@@ -23,7 +23,7 @@ object SyncDiagnosticCodes {
 }
 
 object SyncDiagnosticCatalog {
-    fun create(accountLabel: String, module: String, code: String): SyncDiagnostic {
+    fun create(accountLabel: String, module: String, code: String, detail: String? = null): SyncDiagnostic {
         val entry = when (code) {
             SyncDiagnosticCodes.EMPTY_RESPONSE -> Triple("Порожня відповідь Librus", "Librus не передав очікуваних даних.", "EMPTY_RESPONSE")
             SyncDiagnosticCodes.SESSION_EXPIRED -> Triple("Потрібна повторна авторизація", "Сесію підтверджено як завершену. Локальні дані не видалено.", "AUTH_SESSION_EXPIRED; перевірка /Me підтвердила завершення сесії")
@@ -36,7 +36,7 @@ object SyncDiagnosticCatalog {
             SyncDiagnosticCodes.LOCAL_STORAGE_ERROR -> Triple("Помилка локального сховища", "Не вдалося зберегти отримані дані на цьому пристрої.", "LOCAL_STORAGE_ERROR")
             else -> Triple("Внутрішня помилка MojaSzkola", "Застосунок не зміг завершити операцію синхронізації.", "INTERNAL_ERROR")
         }
-        return SyncDiagnostic(accountLabel, module, code, entry.first, entry.second, entry.third)
+        return SyncDiagnostic(accountLabel, module, code, entry.first, entry.second, detail?.let { "${entry.third}; $it" } ?: entry.third)
     }
 }
 
