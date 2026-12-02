@@ -1,20 +1,14 @@
 # Protocol catalog client
 
-The Android app downloads the public catalog from:
-
-`https://dzvinok.pages.dev/api/v1/librus/protocol`
+The Android app loads its versioned Librus protocol catalog from `app/src/main/assets/protocol/librus-protocol.json`. The catalog is shipped inside the APK and updated through the normal application release process.
 
 ## Current implementation
 
-- Uses HTTPS and OkHttp with automatic redirects disabled.
-- Sends `If-None-Match` when a valid cached ETag exists.
-- Handles HTTP 200 and 304 explicitly. A 304 without a valid local catalog is an error.
-- Limits the downloaded response to 1 MiB and caps streaming reads at 1 MiB + 1 byte.
-- Parses JSON and validates the catalog format, protocol identifier, semantic versions, engine API level, security flags, base URLs, and endpoint destinations.
+- Reads the catalog from the APK asset manager; it performs no catalog network request and uses no separate catalog cache.
+- Validates the catalog format, protocol identifier, semantic versions, engine API level, security flags, base URLs, and endpoint destinations before use.
 - Accepts only HTTPS URLs on `librus.pl` or its subdomains, without URL credentials or non-default ports.
 - Rejects catalogs that require a newer engine or declare executable/remote-code support.
-- Stores the raw validated catalog and ETag in an app-private file using atomic replacement where supported.
-- Preserves the last valid catalog when refresh fails or a new catalog is invalid.
+- Caches the validated in-memory result for the process lifetime. The catalog changes only when the APK is updated.
 
 Unknown optional JSON fields are retained in the raw catalog and ignored by this validation layer. No remote field is executed.
 
@@ -32,7 +26,7 @@ Unknown optional JSON fields are retained in the raw catalog and ignored by this
 
 `LibrusLoginClient` coordinates that request with `LibrusAuthenticationTransport` and `LibrusLoginResponseParser`. It clears the in-memory cookie jar before an attempt, follows a validated JSON `goTo` destination when the transport has not already followed an HTTP redirect, and detects loops and excessive destination hops. A login is considered established only when the final response is successful and both required session cookies match the final URL. Credential rejection is surfaced as a distinct error; missing session cookies do not count as a successful login.
 
-The login client and transport do not persist credentials or cookies directly. `LibrusSessionPersistence` stores the cookie snapshot only after both required session cookies match the gateway URL. It encrypts the versioned snapshot using the app-scoped AES-256-GCM store backed by Android Keystore and private SharedPreferences. Restoration decodes and validates the complete snapshot before atomically installing cookies, then verifies that both required cookies match the supplied gateway URL. Invalid or incomplete snapshots are cleared; `clear()` removes both in-memory and encrypted session state. The app container exposes a shared cookie jar, persistence service, and `LibrusAuthenticationCoordinator`. The coordinator refreshes or reuses the validated catalog, constructs the modeled login request/transport, performs login, and persists the established cookie snapshot. The Compose login screen calls it on an IO dispatcher. Credentials are not retained after the attempt; the password field is cleared after success. Startup restoration is now invoked by the Compose screen on an IO dispatcher. The coordinator obtains the gateway URL from the validated catalog, restores the encrypted cookie snapshot, and reports local restoration only. If the catalog is unavailable, the snapshot is retained and the UI reports that restoration could not be checked. Logout clears both in-memory and encrypted session state. On startup, after local restoration, `LibrusSessionValidator` requests the catalog-declared `me` endpoint using the same in-memory cookie jar. A 2xx `application/json` response must contain an supported `Me` envelope with `Account` and `User` objects and an optional `Class` object before the session is marked valid. HTTP 401 is treated as an expired session and clears both memory and encrypted storage. HTTP 403, non-JSON or malformed responses, unsupported shapes, and other ambiguous statuses remain unknown; IO and 5xx failures are unavailable. Unknown/unavailable outcomes preserve the encrypted snapshot. `Auth/TokenInfo/` is deliberately not used as proof because FSC documents it as an optional soft check where HTTP 401 is non-fatal.
+The login client and transport do not persist credentials or cookies directly. `LibrusSessionPersistence` stores the cookie snapshot only after both required session cookies match the gateway URL. It encrypts the versioned snapshot using the app-scoped AES-256-GCM store backed by Android Keystore and private SharedPreferences. Restoration decodes and validates the complete snapshot before atomically installing cookies, then verifies that both required cookies match the supplied gateway URL. Invalid or incomplete snapshots are cleared; `clear()` removes both in-memory and encrypted session state. The app container exposes a shared cookie jar, persistence service, and `LibrusAuthenticationCoordinator`. The coordinator loads the validated bundled catalog, constructs the modeled login request/transport, performs login, and persists the established cookie snapshot. The Compose login screen calls it on an IO dispatcher. Credentials are not retained after the attempt; the password field is cleared after success. Startup restoration is now invoked by the Compose screen on an IO dispatcher. The coordinator obtains the gateway URL from the validated catalog, restores the encrypted cookie snapshot, and reports local restoration only. If the bundled catalog is invalid, the snapshot is retained and the UI reports that restoration could not be checked. Logout clears both in-memory and encrypted session state. On startup, after local restoration, `LibrusSessionValidator` requests the catalog-declared `me` endpoint using the same in-memory cookie jar. A 2xx `application/json` response must contain an supported `Me` envelope with `Account` and `User` objects and an optional `Class` object before the session is marked valid. HTTP 401 is treated as an expired session and clears both memory and encrypted storage. HTTP 403, non-JSON or malformed responses, unsupported shapes, and other ambiguous statuses remain unknown; IO and 5xx failures are unavailable. Unknown/unavailable outcomes preserve the encrypted snapshot. `Auth/TokenInfo/` is deliberately not used as proof because it is not required for establishing or validating the protected session.
 
 ## Cookie snapshot format and restoration
 
@@ -54,11 +48,11 @@ TLS-backed MockWebServer integration tests exercise the actual OkHttp transport 
 
 ## Application integration
 
-`MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily constructs the catalog repository and stores its cache under the app-private files directory at `protocol/catalog-cache.json`. Container creation does not contact FSC; refresh must run on a background dispatcher or worker.
+`MojaSzkolaApplication` creates an application-scoped `AppContainer`. The container lazily constructs the catalog repository from the bundled asset. Catalog loading performs local asset I/O only and does not contact a separate service.
 
 ## Boundaries
 
-This client downloads and validates the protocol description and contains a testable login orchestration layer. It persists an authenticated session across app restarts and exposes the login/logout UI. Personal school data requests and upstream validation of a restored session are not implemented yet. Capability status values such as `verified-in-fsc-reference` describe FSC reference verification and do not mean the Android engine already implements those capabilities.
+This client downloads and validates the protocol description and contains a testable login orchestration layer. It persists an authenticated session across app restarts and exposes the login/logout UI. Personal school data requests and upstream validation of a restored session are not implemented yet. The bundled catalog lists endpoint metadata only; implementation support remains defined by the built-in Kotlin engine and its tests.
 
 
 ## Restored-session validation
