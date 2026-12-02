@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.17] - 2026-12-02
+
+- Confirm Librus session expiry through the protected `/Me` endpoint before marking an account as requiring login; a single data-feed HTTP 401 no longer invalidates a still-valid session.
+- Add regression coverage for preserving the encrypted session when `/Me` confirms that it remains valid.
+- Bump Android `versionName` to `0.1.17` and `versionCode` to `19`.
+
 ## [0.1.16] - 2026-12-02
 
 - Restore the compact horizontal Monday-to-Sunday day selector in the timetable; show lessons only for the selected day.
@@ -13,9 +19,6 @@
 - Bump Android `versionName` to `0.1.15` and `versionCode` to `17`.
 
 ## [Unreleased]
-
-- Prevent a single Librus data endpoint's HTTP 401 from expiring the entire account session. Confirm session expiry against the protected `/Me` endpoint; preserve the encrypted session when validation succeeds, is unavailable, or is ambiguous.
-- Add regression coverage proving that a valid `/Me` response preserves the saved encrypted session after a data-endpoint authorization failure.
 
 ## [0.1.14] - 2026-12-02
 
