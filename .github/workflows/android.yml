@@ -38,7 +38,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             version="${GITHUB_REF_NAME#v}"
             publish=true
-          elif [[ "$GITHUB_REF" == "refs/heads/main" && "$COMMIT_MESSAGE" == *"[publish-release]"* ]]; then
+          elif [[ "$GITHUB_REF" == "refs/heads/main" && ( "$GITHUB_EVENT_NAME" == "workflow_dispatch" || "$COMMIT_MESSAGE" == *"[publish-release]"* ) ]]; then
             version="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
             publish=true
           fi
