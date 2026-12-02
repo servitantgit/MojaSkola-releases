@@ -163,10 +163,10 @@ class MainActivity : ComponentActivity() {
                         LibrusAutoRefreshScheduler.setIntervalHours(applicationContext, hours)
                     }
                 },
-                onLogin = { login, password ->
+                onLogin = { login, password, expectedAccountId ->
                     withContext(Dispatchers.IO) {
                         val currentWeek = LocalDate.now().with(DayOfWeek.MONDAY).toString()
-                        container.loginLibrusAccount(login, password, currentWeek).also {
+                        container.loginLibrusAccount(login, password, currentWeek, expectedAccountId).also {
                             LibrusAutoRefreshScheduler.schedule(applicationContext)
                         }
                     }
@@ -196,7 +196,7 @@ private fun MojaSzkolaApp(
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
     initialAutoRefreshHours: Int,
     onSetAutoRefreshHours: suspend (Int) -> Unit,
-    onLogin: suspend (String, String) -> Unit,
+    onLogin: suspend (String, String, String?) -> Unit,
     onCheckAppUpdate: suspend () -> AppUpdateCheckResult,
     onStartAppUpdateDownload: suspend (AppUpdateRelease) -> AppUpdateDownloadState,
     onAppUpdateDownloadState: suspend () -> AppUpdateDownloadState?,
@@ -222,6 +222,12 @@ private fun MojaSzkolaApp(
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
     var pendingAccountRemoval by remember { mutableStateOf<pl.mojaszkola.app.data.LibrusAccountEntry?>(null) }
+    var reauthQueue by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
+    var reauthIndex by remember { mutableIntStateOf(0) }
+    var reauthLogin by remember { mutableStateOf("") }
+    var reauthPassword by remember { mutableStateOf("") }
+    var reauthError by remember { mutableStateOf<String?>(null) }
+    var reauthSubmitting by remember { mutableStateOf(false) }
     var restoreChecking by remember { mutableStateOf(true) }
     var restoredLocally by remember { mutableStateOf(false) }
     var restoredStatus by remember { mutableStateOf<String?>(null) }
@@ -484,6 +490,13 @@ private fun MojaSzkolaApp(
                                 refreshingAll = true
                                 try {
                                     val summary = onRefreshAllAccounts(weekStart)
+                                    val postSyncSnapshot = onAccountSnapshot()
+                                    accounts = postSyncSnapshot.accounts
+                                    reauthQueue = postSyncSnapshot.accounts.filter { it.requiresLogin }
+                                    reauthIndex = 0
+                                    reauthLogin = ""
+                                    reauthPassword = ""
+                                    reauthError = null
                                     activeAccountId?.let { selectedId ->
                                         val cached = onLoadCachedDashboard(selectedId, weekStart)
                                         profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
@@ -639,7 +652,7 @@ private fun MojaSzkolaApp(
                                 errorMessage = null
                                 scope.launch {
                                     try {
-                                        onLogin(login.trim(), password)
+                                        onLogin(login.trim(), password, null)
                                         // Ask Android Autofill to save credentials only after successful authentication.
                                         autofillManager?.commit()
                                         val snapshot = onAccountSnapshot()
@@ -740,6 +753,93 @@ private fun MojaSzkolaApp(
             showAppUpdateDialog = false
         }
     }
+    reauthQueue.getOrNull(reauthIndex)?.let { account ->
+        ReauthenticationDialog(
+            accountName = account.displayName.ifBlank { "Обліковий запис" },
+            login = reauthLogin,
+            password = reauthPassword,
+            errorMessage = reauthError,
+            loading = reauthSubmitting,
+            onLoginChange = { reauthLogin = it; reauthError = null },
+            onPasswordChange = { reauthPassword = it; reauthError = null },
+            onSkip = {
+                reauthPassword = ""
+                reauthError = null
+                val nextIndex = reauthIndex + 1
+                if (nextIndex >= reauthQueue.size) {
+                    reauthQueue = emptyList()
+                    val snapshot = onAccountSnapshot()
+                    accounts = snapshot.accounts
+                    val remaining = snapshot.accounts.count { it.requiresLogin }
+                    restoredStatus = "Повторний вхід пропущено. Акаунтів, які ще потребують входу: $remaining. Локальні дані збережено."
+                } else {
+                    reauthIndex = nextIndex
+                }
+            },
+            onConfirm = {
+                if (reauthLogin.isBlank() || reauthPassword.isEmpty()) {
+                    reauthError = "Введіть логін і пароль."
+                } else if (!reauthSubmitting) {
+                    reauthSubmitting = true
+                    reauthError = null
+                    scope.launch {
+                        try {
+                            onLogin(reauthLogin.trim(), reauthPassword, account.accountId)
+                            autofillManager?.commit()
+                            val snapshot = onAccountSnapshot()
+                            accounts = snapshot.accounts
+                            activeAccountId = snapshot.activeAccountId
+                            val cached = onLoadCachedDashboard(account.accountId, weekStart)
+                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                            timetable = cached.timetable
+                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                            grades = cached.grades.orEmpty()
+                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                            homework = cached.homework.orEmpty()
+                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                            restoredLocally = true
+                            reauthPassword = ""
+                            reauthLogin = ""
+                            reauthError = null
+                            dashboardFreshness = onDashboardFreshness(weekStart)
+                            val nextIndex = reauthIndex + 1
+                            if (nextIndex >= reauthQueue.size) {
+                                reauthQueue = emptyList()
+                                val remaining = snapshot.accounts.count { it.requiresLogin }
+                                restoredStatus = if (remaining == 0) {
+                                    "Повторний вхід виконано. Дані акаунта синхронізовано, локальний кеш оновлено."
+                                } else {
+                                    "Вхід виконано. Ще $remaining акаунтів потребують повторної авторизації."
+                                }
+                            } else {
+                                reauthIndex = nextIndex
+                                restoredStatus = "Вхід для ${account.displayName} виконано. Переходимо до наступного акаунта."
+                            }
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: LibrusLoginRejectedException) {
+                            reauthError = "Librus не прийняв логін або пароль. Перевірте облікові дані."
+                        } catch (_: LibrusSessionNotEstablishedException) {
+                            reauthError = "Не вдалося підтвердити сесію Librus після входу."
+                        } catch (_: IOException) {
+                            reauthError = "Помилка мережі під час входу. Перевірте інтернет або спробуйте пізніше."
+                        } catch (error: IllegalArgumentException) {
+                            reauthError = if (error.message?.contains("does not match the selected account") == true) {
+                                "Цей логін не відповідає вибраному акаунту дитини."
+                            } else {
+                                "Не вдалося виконати повторний вхід. Перевірте введені дані."
+                            }
+                        } catch (_: Exception) {
+                            reauthError = "Не вдалося виконати повторний вхід. Перевірте з'єднання та спробуйте ще раз."
+                        } finally {
+                            reauthSubmitting = false
+                        }
+                    }
+                }
+            }
+        )
+    }
     pendingAccountRemoval?.let { account ->
         AlertDialog(
             onDismissRequest = { pendingAccountRemoval = null },
@@ -818,3 +918,59 @@ private fun MojaSzkolaApp(
     }
 }
 
+
+
+@Composable
+private fun ReauthenticationDialog(
+    accountName: String,
+    login: String,
+    password: String,
+    errorMessage: String?,
+    loading: Boolean,
+    onLoginChange: (String) -> Unit,
+    onPasswordChange: (String) -> Unit,
+    onSkip: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onSkip,
+        title = { Text("Повторний вхід: $accountName") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Сесія цього акаунту Librus завершилася. Увійдіть знову, щоб оновити його дані. Локальний кеш збережено.")
+                OutlinedTextField(
+                    value = login,
+                    onValueChange = onLoginChange,
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
+                    label = { Text("Логін Librus") },
+                    singleLine = true,
+                    enabled = !loading,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                )
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = onPasswordChange,
+                    modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
+                    label = { Text("Пароль") },
+                    singleLine = true,
+                    enabled = !loading,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+                )
+                errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (loading) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator()
+                        Text(" Вхід і синхронізація…")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, enabled = !loading) { Text("Увійти й синхронізувати") }
+        },
+        dismissButton = {
+            TextButton(onClick = onSkip, enabled = !loading) { Text("Пропустити") }
+        }
+    )
+}
