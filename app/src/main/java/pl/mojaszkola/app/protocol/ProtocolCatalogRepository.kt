@@ -1,5 +1,12 @@
 package pl.mojaszkola.app.protocol
 
+sealed interface CatalogLoadResult {
+    data class Updated(val catalog: ProtocolCatalog, val cached: Boolean) : CatalogLoadResult
+    data class NotModified(val catalog: ProtocolCatalog) : CatalogLoadResult
+    data class Cached(val catalog: ProtocolCatalog, val reason: String) : CatalogLoadResult
+    data class Failed(val reason: String) : CatalogLoadResult
+}
+
 /**
  * Loads the protocol definition bundled in the APK.
  *
