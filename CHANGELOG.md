@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Simplify the timetable view by removing the duplicate page title and lesson counts while keeping week and day dates.
 - Move synchronization diagnostics exclusively to Settings and collapse the details until the user expands the card; top-align the dashboard/settings content.
 
 ## [0.1.20] - 2026-12-02

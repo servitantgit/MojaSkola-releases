@@ -393,18 +393,6 @@ private fun TimetableContent(
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Text("Розклад", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text(
-                "${timetable?.days?.values?.flatten()?.count { !it.cancelled } ?: 0} уроків",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             OutlinedButton(
@@ -439,7 +427,6 @@ private fun TimetableContent(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 weekDates.forEachIndexed { index, date ->
-                    val lessonCount = days[date.toString()].orEmpty().count { !it.cancelled }
                     FilterChip(
                         selected = selectedDay == date,
                         enabled = !loading,
@@ -449,9 +436,6 @@ private fun TimetableContent(
                                 Text(dayLabels[index], fontWeight = FontWeight.Bold)
                                 Text(date.format(DateTimeFormatter.ofPattern("dd.MM")),
                                     style = MaterialTheme.typography.labelSmall)
-                                Text("$lessonCount ур.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                     )
@@ -464,11 +448,6 @@ private fun TimetableContent(
                         "${dayLabels[weekDates.indexOf(selectedDay)]} · ${selectedDay.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
                         fontWeight = FontWeight.SemiBold,
                         style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        if (selectedLessons.isEmpty()) "Занять поки немає" else "Занять: ${selectedLessons.size}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     HorizontalDivider()
                     if (selectedLessons.isEmpty()) {

@@ -28,7 +28,7 @@ A 401 from either substitution endpoint is treated as an expired session. Other 
 
 After a validated login or restored session, the app loads the current Monday-to-Sunday week and groups lessons by date. Available lesson number, subject, time, teacher, room, cancellation, and substitution notes are displayed. Substitutions use separate `Було` and `Стало` sections showing subject, teacher, and classroom on both sides.
 
-The week controls request the previous or next Monday-based week, or return to the current week. Controls are disabled while a request is running, and the previous week's lessons are cleared when switching so they cannot be mistaken for the newly selected week. Requests continue to use the authenticated Librus transport.
+The week controls request the previous or next Monday-based week, or return to the current week. Controls are disabled while a request is running, and the previous week's lessons are cleared when switching so they cannot be mistaken for the newly selected week. Requests continue to use the authenticated Librus transport. The timetable screen keeps the week range and day/date selector, without repeating the page title or displaying lesson-count badges.
 
 ## Not implemented yet
 
