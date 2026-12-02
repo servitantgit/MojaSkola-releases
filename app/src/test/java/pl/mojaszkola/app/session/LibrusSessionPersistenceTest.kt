@@ -138,6 +138,39 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun restoreTracksMissingAndRestoredOutcomes() {
+        val store = memoryStore()
+        val jar = LibrusCookieJar()
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+        assertFalse(persistence.restoreSession(gateway))
+        assertEquals(LibrusSessionRestoreOutcome.Missing, persistence.lastRestoreOutcome)
+        jar.restoreCookies(requiredCookies())
+        assertTrue(persistence.restoreSession(gateway))
+        assertEquals(LibrusSessionRestoreOutcome.Restored, persistence.lastRestoreOutcome)
+    }
+
+    @Test
+    fun incompleteSnapshotRecordsCookieSummaryBeforeClearing() {
+        val store = memoryStore().apply {
+            save(LibrusCookieSnapshotCodec().encode(listOf(sessionCookie("DZIENNIKSID", "secret-value"))))
+        }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), LibrusCookieJar())
+        assertFalse(persistence.restoreSession(gateway))
+        assertEquals(LibrusSessionRestoreOutcome.Incomplete, persistence.lastRestoreOutcome)
+        assertEquals("DZIENNIKSID:session", persistence.lastRestoreCookieSummary)
+        assertEquals(null, store.load())
+    }
+
+    @Test
+    fun corruptSnapshotIsDistinguishedFromMissingSnapshot() {
+        val store = memoryStore().apply { save("not-a-cookie-snapshot") }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), LibrusCookieJar())
+        assertFalse(persistence.restoreSession(gateway))
+        assertEquals(LibrusSessionRestoreOutcome.Corrupt, persistence.lastRestoreOutcome)
+        assertEquals("unparseable", persistence.lastRestoreCookieSummary)
+    }
+
+    @Test
     fun clearRemovesPersistedAndInMemorySession() {
         val store = memoryStore()
         val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
