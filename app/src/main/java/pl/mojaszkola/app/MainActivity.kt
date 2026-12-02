@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                     withContext(Dispatchers.IO) {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
                         if (activeId == null) container.logoutLibrus() else container.logoutLibrusAccount(activeId)
-                        LibrusAutoRefreshScheduler.schedule(applicationContext, activeId)
+                        LibrusAutoRefreshScheduler.schedule(applicationContext, null)
                     }
                 },
                 onRemoveAccount = { accountId ->
