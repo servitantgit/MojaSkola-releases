@@ -84,8 +84,10 @@ class MainActivity : ComponentActivity() {
                 },
                 onSelectAccount = { accountId ->
                     withContext(Dispatchers.IO) {
-                        container.selectLibrusAccount(accountId).also {
-                            LibrusAutoRefreshScheduler.schedule(applicationContext, accountId)
+                        container.selectLibrusAccount(accountId).also { result ->
+                            if (result.isUsableForAccountSwitch()) {
+                                LibrusAutoRefreshScheduler.schedule(applicationContext, accountId)
+                            }
                         }
                     }
                 },
@@ -349,16 +351,24 @@ private fun MojaSzkolaApp(
                                                 dashboardFreshness = onDashboardFreshness(weekStart)
                                             }
                                             else -> {
-                                                // Keep the currently authenticated account and its dashboard intact.
-                                                errorMessage = when (restoreResult) {
-                                                    SessionRestoreResult.NoSavedSession ->
-                                                        "Для цього облікового запису немає збереженої сесії. Поточний обліковий запис не змінено."
-                                                    SessionRestoreResult.SessionExpired ->
-                                                        "Сесія цього облікового запису завершилася. Поточний обліковий запис не змінено."
-                                                    SessionRestoreResult.CatalogUnavailable ->
-                                                        "Не вдалося завантажити каталог Librus для перевірки сесії. Поточний обліковий запис не змінено."
-                                                    else ->
-                                                        "Не вдалося відновити сесію цього облікового запису. Поточний обліковий запис не змінено."
+                                                // A registry entry is only an account label; it does not prove a session exists.
+                                                when (restoreResult) {
+                                                    SessionRestoreResult.NoSavedSession -> {
+                                                        errorMessage = "Для цього облікового запису немає збереженої сесії. Увійдіть у нього повторно. Попередній обліковий запис залишиться збереженим."
+                                                        addingAccount = true
+                                                        authenticated = false
+                                                    }
+                                                    SessionRestoreResult.SessionExpired -> {
+                                                        errorMessage = "Сесія цього облікового запису завершилася. Увійдіть у нього повторно. Попередній обліковий запис залишиться збереженим."
+                                                        addingAccount = true
+                                                        authenticated = false
+                                                    }
+                                                    SessionRestoreResult.CatalogUnavailable -> {
+                                                        errorMessage = "Не вдалося завантажити каталог Librus для перевірки сесії. Поточний обліковий запис не змінено."
+                                                    }
+                                                    else -> {
+                                                        errorMessage = "Не вдалося відновити сесію цього облікового запису. Поточний обліковий запис не змінено."
+                                                    }
                                                 }
                                             }
                                         }
