@@ -53,7 +53,8 @@ data class LibrusSyncSummary(
     val accountsUpdated: Int,
     val accountsNeedingLogin: Int,
     val accountsUnavailable: Int,
-    val accountsAlreadySyncing: Int
+    val accountsAlreadySyncing: Int,
+    val diagnostics: List<SyncDiagnostic> = emptyList()
 ) {
     val shouldRetry: Boolean get() = accountsUnavailable > 0
 }
@@ -548,6 +549,7 @@ class AppContainer(
         var needsLogin = 0
         var unavailable = 0
         var alreadySyncing = 0
+        val diagnostics = mutableListOf<SyncDiagnostic>()
         librusAccountRegistry.snapshot().accounts.forEach { account ->
             val id = LibrusAccountId.fromValue(account.accountId)
             val lock = accountSyncLocks.computeIfAbsent(id) { java.util.concurrent.locks.ReentrantLock() }
@@ -556,7 +558,7 @@ class AppContainer(
                 return@forEach
             }
             try {
-                when (refreshAccountData(account.accountId, weekStart)) {
+                when (refreshAccountData(account.accountId, weekStart, diagnostics)) {
                     AccountSyncOutcome.Updated -> updated++
                     AccountSyncOutcome.NeedsLogin -> needsLogin++
                     AccountSyncOutcome.Unavailable -> unavailable++
@@ -565,7 +567,7 @@ class AppContainer(
                 lock.unlock()
             }
         }
-        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing)
+        return LibrusSyncSummary(updated, needsLogin, unavailable, alreadySyncing, diagnostics)
     }
 
     /** Compatibility entry point; it uses local restore and the same per-account sync lock. */
@@ -580,35 +582,58 @@ class AppContainer(
         }
     }
 
-    private fun refreshAccountData(accountId: String, weekStart: String): AccountSyncOutcome {
+    private fun refreshAccountData(
+        accountId: String,
+        weekStart: String,
+        diagnostics: MutableList<SyncDiagnostic>? = null
+    ): AccountSyncOutcome {
         val id = LibrusAccountId.fromValue(accountId)
+        val accountLabel = librusAccountRegistry.snapshot().accounts
+            .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
+        fun record(module: String, code: String) {
+            diagnostics?.add(SyncDiagnosticCatalog.create(accountLabel, module, code))
+        }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
+            record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED)
             return AccountSyncOutcome.NeedsLogin
         }
-        fun markRequiresLogin(): AccountSyncOutcome {
+        fun markRequiresLogin(module: String): AccountSyncOutcome {
             librusAccountRegistry.markRequiresLogin(accountId)
+            record(module, SyncDiagnosticCodes.SESSION_EXPIRED)
             return AccountSyncOutcome.NeedsLogin
         }
         // A 401 from an individual data feed is not proof that the whole Librus
         // session expired. Confirm it against the protected /Me gateway endpoint.
-        fun handleUnauthorized(): AccountSyncOutcome =
+        fun handleUnauthorized(module: String): AccountSyncOutcome =
             when (accountCoordinator(id).restoreAndValidateSession()) {
-                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> markRequiresLogin()
-                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated,
-                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> markRequiresLogin(module)
                 pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> {
+                    record(module, SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    AccountSyncOutcome.Unavailable
+                }
                 pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown,
-                pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
-                pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> AccountSyncOutcome.Unavailable
+                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated,
+                pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> {
+                    record(module, SyncDiagnosticCodes.INVALID_RESPONSE)
+                    AccountSyncOutcome.Unavailable
+                }
             }
         when (accountCoordinator(id).restoreSession()) {
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> Unit
             pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> return markRequiresLogin()
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired -> return markRequiresLogin("Авторизація")
             pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+            pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable -> {
+                record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                return AccountSyncOutcome.Unavailable
+            }
             pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown,
-            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> return AccountSyncOutcome.Unavailable
+            pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> {
+                record("Авторизація", SyncDiagnosticCodes.INVALID_RESPONSE)
+                return AccountSyncOutcome.Unavailable
+            }
         }
 
         var transientFailure = false
@@ -616,39 +641,40 @@ class AppContainer(
             is LibrusProfileResult.Success -> {
                 profileResult.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
             }
-            LibrusProfileResult.Unauthorized -> return handleUnauthorized()
-            LibrusProfileResult.Unavailable -> transientFailure = true
-            LibrusProfileResult.Unknown -> Unit
+            LibrusProfileResult.Unauthorized -> return handleUnauthorized("Профіль")
+            LibrusProfileResult.Unavailable -> { record("Профіль", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
+            LibrusProfileResult.Unknown -> { record("Профіль", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         when (loadLibrusClass(accountId)) {
             is LibrusClassResult.Success -> Unit
-            LibrusClassResult.Unauthorized -> return handleUnauthorized()
-            LibrusClassResult.Unavailable -> transientFailure = true
-            LibrusClassResult.Unknown -> Unit
+            LibrusClassResult.Unauthorized -> return handleUnauthorized("Клас")
+            LibrusClassResult.Unavailable -> { record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
+            LibrusClassResult.Unknown -> { record("Клас", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         val timetable = loadLibrusTimetable(accountId, weekStart)
         val teacherSubjects = when (timetable) {
             is LibrusTimetableResult.Success -> {
                 LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
             }
-            LibrusTimetableResult.Unauthorized -> return handleUnauthorized()
+            LibrusTimetableResult.Unauthorized -> return handleUnauthorized("Розклад")
             LibrusTimetableResult.Unavailable -> {
+                record("Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
                 transientFailure = true
                 emptyMap()
             }
-            LibrusTimetableResult.Unknown -> emptyMap()
+            LibrusTimetableResult.Unknown -> { record("Розклад", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true; emptyMap() }
         }
         when (loadLibrusGrades(accountId)) {
             is LibrusGradesResult.Success -> Unit
-            LibrusGradesResult.Unauthorized -> return handleUnauthorized()
-            LibrusGradesResult.Unavailable -> transientFailure = true
-            LibrusGradesResult.Unknown -> Unit
+            LibrusGradesResult.Unauthorized -> return handleUnauthorized("Оцінки")
+            LibrusGradesResult.Unavailable -> { record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
+            LibrusGradesResult.Unknown -> { record("Оцінки", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         when (loadLibrusHomework(accountId, teacherSubjects)) {
             is LibrusHomeworkResult.Success -> Unit
-            LibrusHomeworkResult.Unauthorized -> return handleUnauthorized()
-            LibrusHomeworkResult.Unavailable -> transientFailure = true
-            LibrusHomeworkResult.Unknown -> Unit
+            LibrusHomeworkResult.Unauthorized -> return handleUnauthorized("Завдання")
+            LibrusHomeworkResult.Unavailable -> { record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
+            LibrusHomeworkResult.Unknown -> { record("Завдання", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         return if (transientFailure) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
     }

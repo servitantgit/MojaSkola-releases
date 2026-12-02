@@ -230,6 +230,7 @@ private fun MojaSzkolaApp(
     var timetableStatus by remember { mutableStateOf<String?>(null) }
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
+    var syncDiagnostics by remember { mutableStateOf<List<SyncDiagnostic>>(emptyList()) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
     var appUpdateChecking by remember { mutableStateOf(false) }
@@ -464,12 +465,14 @@ private fun MojaSzkolaApp(
                         profileStatus = profileStatus,
                         classStatus = classStatus,
                         dashboardFreshness = dashboardFreshness,
+                        syncDiagnostics = syncDiagnostics,
                         refreshingAll = refreshingAll,
                         onRefreshAll = {
                             if (!refreshingAll) scope.launch {
                                 refreshingAll = true
                                 try {
                                     val summary = onRefreshAllAccounts(weekStart)
+                                    syncDiagnostics = summary.diagnostics
                                     val postSyncSnapshot = onAccountSnapshot()
                                     accounts = postSyncSnapshot.accounts
                                     reauthQueue = postSyncSnapshot.accounts.filter { it.requiresLogin }
@@ -564,6 +567,7 @@ private fun MojaSzkolaApp(
                             authenticated = false
                             restoredLocally = false
                             restoredStatus = null
+                            syncDiagnostics = emptyList()
                             profileStatus = null
                             classStatus = null
                             timetable = null

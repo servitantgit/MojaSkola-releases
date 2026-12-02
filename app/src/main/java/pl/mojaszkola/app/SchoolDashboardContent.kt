@@ -62,6 +62,7 @@ internal fun SchoolDashboardContent(
     homework: List<LibrusHomework>, homeworkLoading: Boolean, homeworkStatus: String?,
     profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
+    syncDiagnostics: List<SyncDiagnostic>,
     refreshingAll: Boolean,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
@@ -73,6 +74,7 @@ internal fun SchoolDashboardContent(
     onDarkThemeChange: (Boolean) -> Unit
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         when (selectedTab) {
             0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
             1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
@@ -752,4 +754,30 @@ private fun formatFreshness(epochMillis: Long): String {
         else -> dateTime.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
     }
     return "$dateLabel, ${dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+}
+
+
+@Composable
+private fun SyncDiagnosticsCard(items: List<SyncDiagnostic>) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("Проблеми синхронізації", style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+            items.forEachIndexed { index, item ->
+                if (index > 0) HorizontalDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Помилка ${item.code} · ${item.module}", fontWeight = FontWeight.SemiBold)
+                    Text(item.accountLabel, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(item.title, style = MaterialTheme.typography.bodyMedium)
+                    Text(item.message, style = MaterialTheme.typography.bodySmall)
+                    Text(item.technicalDetails, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+    }
 }

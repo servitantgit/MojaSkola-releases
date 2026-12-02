@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add structured synchronization diagnostics with stable three-digit codes, account/module context, user-facing explanations, and safe technical details. Show detected problems in the dashboard without exposing credentials, cookies, URLs, or response bodies.
+
 ## [0.1.18] - 2026-12-02
 
 - Remove the automatic Librus refresh interval control from Settings and disable periodic background synchronization until reliable long-lived Librus sessions are supported.
