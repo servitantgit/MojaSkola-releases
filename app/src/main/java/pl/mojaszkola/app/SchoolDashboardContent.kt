@@ -1,7 +1,12 @@
 package pl.mojaszkola.app
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -22,6 +27,8 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,9 +69,9 @@ internal fun SchoolDashboardContent(
     childName: String,
     selectedHomeworkKind: String
  ) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
-            0 -> OverviewContent(timetable, grades, homework, onTabSelected)
+            0 -> OverviewContent(timetable, grades, homework, childName, restoredStatus, dashboardFreshness, onTabSelected)
             1 -> TimetableContent(timetable, timetableLoading, timetableStatus, weekStart, currentWeekStart, onWeekChange)
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
@@ -139,79 +146,192 @@ private fun AccountSettingsContent(
 @Composable
 internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Unit) {
     val tabs = listOf(
-        Triple("Огляд", "🏠", 0),
+        Triple("Головна", "🏠", 0),
         Triple("Розклад", "🗓️", 1),
         Triple("Оцінки", "⭐", 2),
         Triple("Завдання", "📚", 3),
-        Triple("Налаштування", "⚙️", 4)
+        Triple("Ще", "⚙️", 4)
     )
-    NavigationBar {
+    NavigationBar(containerColor = Color.White) {
         tabs.forEach { (label, icon, index) ->
             NavigationBarItem(
                 selected = selectedTab == index,
                 onClick = { onTabSelected(index) },
                 icon = { Text(icon, style = MaterialTheme.typography.titleMedium) },
-                label = null,
-                alwaysShowLabel = false,
+                label = { Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1) },
+                alwaysShowLabel = true,
                 modifier = Modifier.semantics { contentDescription = label }
             )
         }
     }
 }
 
+
 @Composable
 private fun OverviewContent(
-    timetable: LibrusTimetableWeek?, grades: List<LibrusGrade>, homework: List<LibrusHomework>,
+    timetable: LibrusTimetableWeek?,
+    grades: List<LibrusGrade>,
+    homework: List<LibrusHomework>,
+    childName: String,
+    restoredStatus: String?,
+    dashboardFreshness: Map<String, Long?>,
     onOpenTab: (Int) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        SummaryCard("Розклад", timetable?.days?.values?.sumOf { it.size }?.toString() ?: "—",
-            "уроків у вибраному тижні") { onOpenTab(1) }
-        SummaryCard("Оцінки", grades.size.toString(), "отриманих записів") { onOpenTab(2) }
-        val homeworkOnly = homework.filter { it.kind == "homework" }
-        SummaryCard("Домашні завдання", homeworkOnly.size.toString(), "записів у списку") { onOpenTab(3) }
-        SectionHeading("Останні оцінки")
-        if (grades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
-        else sortGradesNewestFirst(grades).take(4).forEach { grade ->
-            Card(Modifier.fillMaxWidth().clickable { onOpenTab(2) }) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(grade.subject.ifBlank { "Без назви предмета" }, fontWeight = FontWeight.Medium)
-                        Text(listOf(grade.category, grade.date).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(grade.value.ifBlank { "—" }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    val today = LocalDate.now()
+    val todayLessons = timetable?.days?.get(today.toString()).orEmpty()
+    val substitutions = timetable?.days?.values?.flatten().orEmpty().count { it.substitution }
+    val homeworkOnly = homework.filter { it.kind == "homework" }
+    val upcoming = splitHomeworkItems(homeworkOnly).currentAndFuture.sortedBy { it.date.ifBlank { "9999" } }
+    val latestGrades = sortGradesNewestFirst(grades).take(3)
+    val needsLogin = restoredStatus?.contains("потрібен повторний вхід", ignoreCase = true) == true
+    val updatedAt = dashboardFreshness.values.filterNotNull().maxOrNull()
+    val firstName = childName.substringBefore(" ").ifBlank { "учню" }
+    val date = today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.forLanguageTag("uk")))
+
+    Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text("ТВІЙ ШКІЛЬНИЙ ПРОСТІР", color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text("Привіт, $firstName! 👋", style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
+                Text(date.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Box(Modifier.size(46.dp).background(Color(0xFFE8EBFF), RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center) { Text("🎒", style = MaterialTheme.typography.titleLarge) }
+        }
+
+        Box(Modifier.fillMaxWidth().background(
+            Brush.linearGradient(listOf(Color(0xFF596CF4), Color(0xFF7888FF), Color(0xFF9A91F2))),
+            RoundedCornerShape(26.dp)
+        )) {
+            Box(Modifier.align(Alignment.TopEnd).size(140.dp)
+                .background(Color.White.copy(alpha = 0.09f), CircleShape))
+            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("ПЛАН НА СЬОГОДНІ", color = Color(0xFFE2E6FF),
+                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    if (todayLessons.isEmpty()) "Твій день починається тут" else "Попереду ${todayLessons.size} уроків",
+                    style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    if (todayLessons.isEmpty()) "Перевір розклад і завдання на цей тиждень."
+                    else "Усе важливе для навчання зібрано в одному місці.",
+                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFE9EBFF)
+                )
+                Row(Modifier.padding(top = 4.dp).background(Color.White, RoundedCornerShape(13.dp))
+                    .clickable { onOpenTab(1) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Text("Відкрити розклад  ↗", color = Color(0xFF4F61DB),
+                        style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
             }
         }
-        SectionHeading("Найближчі завдання")
-        val upcomingHomework = splitHomeworkItems(homeworkOnly).currentAndFuture.sortedBy { it.date.ifBlank { "9999" } }
-        if (upcomingHomework.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
-        else upcomingHomework.take(3).forEach { item ->
-            Card(Modifier.fillMaxWidth().clickable { onOpenTab(3) }) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.Medium)
-                    Text(item.text, maxLines = 3, style = MaterialTheme.typography.bodyMedium)
-                    if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OverviewMetricCard(Modifier.weight(1f), "📚", todayLessons.size.toString(), "уроків сьогодні",
+                Color(0xFFE9EDFF), Color(0xFF5368E8)) { onOpenTab(1) }
+            OverviewMetricCard(Modifier.weight(1f), "✏️", homeworkOnly.size.toString(), "домашніх завдань",
+                Color(0xFFFFF0E5), Color(0xFFE58A4B)) { onOpenTab(3) }
+            OverviewMetricCard(Modifier.weight(1f), "⭐", grades.size.toString(), "оцінок у щоденнику",
+                Color(0xFFE2F6EE), Color(0xFF319A78)) { onOpenTab(2) }
+        }
+
+        Row(Modifier.fillMaxWidth().background(
+            if (needsLogin) Color(0xFFFFF1E6) else Color(0xFFEAF7F1), RoundedCornerShape(15.dp)
+        ).padding(12.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text(if (needsLogin) "⚠️" else "☁️")
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(if (needsLogin) "Потрібен вхід для синхронізації" else "Твої дані збережені на пристрої",
+                    style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold,
+                    color = if (needsLogin) Color(0xFF9A5A2D) else Color(0xFF287B61))
+                Text(updatedAt?.let { "Останнє оновлення: ${formatFreshness(it)}" }
+                    ?: "Показуємо доступні локальні дані",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+
+        if (substitutions > 0) {
+            Row(Modifier.fillMaxWidth().background(Color(0xFFFFF2E6), RoundedCornerShape(17.dp))
+                .clickable { onOpenTab(1) }.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("🔔", style = MaterialTheme.typography.titleLarge)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Є зміни у розкладі", fontWeight = FontWeight.Bold,
+                        color = Color(0xFF9A5A2D), style = MaterialTheme.typography.titleSmall)
+                    Text("Заміни цього тижня: $substitutions. Перевір, що змінилося.",
+                        style = MaterialTheme.typography.bodySmall, color = Color(0xFF946B4E))
                 }
+                Text("›", color = Color(0xFFB66C35), style = MaterialTheme.typography.headlineSmall)
+            }
+        }
+
+        OverviewSectionTitle("Останні оцінки", "Усі оцінки") { onOpenTab(2) }
+        if (latestGrades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
+        else Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp))
+            .padding(horizontal = 14.dp)) {
+            latestGrades.forEachIndexed { index, grade ->
+                if (index > 0) HorizontalDivider(color = Color(0xFFF0F2F7))
+                Row(Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                    Box(Modifier.size(42.dp).background(Color(0xFFE3F6EE), RoundedCornerShape(14.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Text(grade.value.ifBlank { "—" }, color = Color(0xFF278D6C),
+                            style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(grade.subject.ifBlank { "Без назви предмета" },
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(grade.category, grade.date).filter { it.isNotBlank() }.joinToString(" · "),
+                            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+
+        OverviewSectionTitle("Найближчі завдання", "Усі завдання") { onOpenTab(3) }
+        if (upcoming.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
+        else upcoming.take(3).forEach { item ->
+            Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+                .clickable { onOpenTab(3) }.padding(14.dp),
+                verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                Box(Modifier.size(38.dp).background(Color(0xFFFFF0E5), RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center) { Text("✏️") }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(item.subject.ifBlank { "Інший предмет" }, fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium)
+                    Text(item.text, maxLines = 2, style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (item.date.isNotBlank()) Text(item.date, style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFE18A4C), fontWeight = FontWeight.Bold)
+                }
+                Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
 }
 
 @Composable
-private fun SummaryCard(title: String, value: String, subtitle: String, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Text(value, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-        }
+private fun OverviewMetricCard(
+    modifier: Modifier, icon: String, value: String, label: String, tint: Color, accent: Color, onClick: () -> Unit
+) {
+    Column(modifier.background(tint, RoundedCornerShape(18.dp)).clickable(onClick = onClick)
+        .padding(horizontal = 10.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(icon, style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = accent, fontWeight = FontWeight.ExtraBold)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = Color(0xFF69758D), minLines = 2)
+    }
+}
+
+@Composable
+private fun OverviewSectionTitle(title: String, action: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onBackground)
+        TextButton(onClick = onClick) { Text(action, style = MaterialTheme.typography.labelMedium) }
     }
 }
 

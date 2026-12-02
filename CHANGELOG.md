@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Redesign the authenticated overview with a child-focused visual hierarchy, colorful daily-plan panel, compact metrics, local cache freshness, visible timetable substitutions, and clearer grade/homework previews.
+- Apply a consistent indigo, mint, and warm-accent Material 3 color system with rounded surfaces and labeled bottom navigation.
+- Fix homework subject resolution by loading the global Librus `/Users` directory, including assignments whose teacher is represented only by an ID.
+
 ## [0.1.12] - 2026-12-02
 
 - Use the existing complete vector artwork directly as both the application and launcher activity icon, bypassing adaptive-icon resource resolution that did not display on the target device.
@@ -91,6 +97,3 @@
 
 - Bump Android `versionName` to `0.1.1` and `versionCode` to `2` for the next installable build.
 
-## [Unreleased]
-
-- Fix homework subject resolution by loading the global Librus `/Users` directory, including assignments whose teacher is represented only by an ID.

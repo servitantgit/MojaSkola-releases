@@ -20,6 +20,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Scaffold
@@ -38,6 +40,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentType
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -61,6 +65,23 @@ import pl.mojaszkola.app.update.AppUpdateContent
 import pl.mojaszkola.app.update.AppUpdateDownloadState
 import pl.mojaszkola.app.update.AppUpdateManager
 import pl.mojaszkola.app.update.AppUpdateRelease
+
+
+private val MojaSzkolaColorScheme = lightColorScheme(
+    primary = Color(0xFF586AF5), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE8EBFF), onPrimaryContainer = Color(0xFF26347F),
+    secondary = Color(0xFF3FAF91), onSecondary = Color.White,
+    tertiary = Color(0xFFE99455),
+    background = Color(0xFFF4F6FC), onBackground = Color(0xFF1D2943),
+    surface = Color.White, onSurface = Color(0xFF1D2943),
+    surfaceVariant = Color(0xFFEDF0F7), onSurfaceVariant = Color(0xFF78839B),
+    outline = Color(0xFFDCE2EF), error = Color(0xFFD95F66)
+)
+private val MojaSzkolaShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(19.dp),
+    large = RoundedCornerShape(26.dp)
+)
 
 class MainActivity : ComponentActivity() {
     private lateinit var appUpdateManager: AppUpdateManager
@@ -299,7 +320,7 @@ private fun MojaSzkolaApp(
         }
     }
 
-    MaterialTheme {
+    MaterialTheme(colorScheme = MojaSzkolaColorScheme, shapes = MojaSzkolaShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 bottomBar = {
