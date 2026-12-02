@@ -8,6 +8,6 @@ class MojaSzkolaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        appContainer = AppContainer(filesDir, applicationContext)
+        appContainer = AppContainer(applicationContext)
     }
 }
