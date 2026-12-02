@@ -14,8 +14,8 @@ sealed interface CatalogLoadResult {
  * follows the normal application update path instead of depending on a separate service.
  */
 class ProtocolCatalogRepository(
-    private val loadBundledCatalog: () -> String,
-    private val validator: ProtocolCatalogValidator = ProtocolCatalogValidator()
+    private val validator: ProtocolCatalogValidator = ProtocolCatalogValidator(),
+    private val loadBundledCatalog: () -> String
 ) {
     private val bundledResult: CatalogLoadResult by lazy {
         try {
