@@ -80,6 +80,27 @@ class LibrusCookieSnapshotCodec {
         }
     }
 
+    /** Describes cookie names and remaining lifetime only; never values, domains, or paths. */
+    fun describe(snapshot: String, nowMillis: Long = System.currentTimeMillis()): String = try {
+        require(snapshot.length <= MAX_SNAPSHOT_CHARS)
+        val root = Json.parseToJsonElement(snapshot).jsonObject
+        require(root.requiredInt("version") == SNAPSHOT_VERSION)
+        val entries = root["cookies"]?.jsonArray ?: throw IllegalArgumentException()
+        require(entries.size <= MAX_COOKIES)
+        entries.map { element ->
+            val item = element.jsonObject
+            val name = item.requiredString("name")
+            require(name.matches(Regex("[A-Za-z0-9!#\\$%&'*+.^_`|~-]+")))
+            if (!item.requiredBoolean("persistent")) "$name:session"
+            else {
+                val remainingSeconds = (item.requiredLong("expiresAt") - nowMillis) / 1_000L
+                "$name:${if (remainingSeconds >= 0) "+" else ""}${remainingSeconds}s"
+            }
+        }.joinToString(",").ifBlank { "no_cookies" }
+    } catch (_: Exception) {
+        "unparseable"
+    }
+
     private fun kotlinx.serialization.json.JsonObject.requiredString(name: String): String =
         this[name]?.jsonPrimitive?.takeIf { it.isString }?.contentOrNull
             ?: throw IllegalArgumentException("Session snapshot field '$name' is invalid")
