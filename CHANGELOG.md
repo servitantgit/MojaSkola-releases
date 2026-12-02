@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.16] - 2026-12-02
+
+- Restore the compact horizontal Monday-to-Sunday day selector in the timetable; show lessons only for the selected day.
+- Replace the non-obvious theme switch with a full-width, clearly labeled light/dark theme toggle button.
+- Bump Android `versionName` to `0.1.16` and `versionCode` to `18`.
+
 ## [0.1.15] - 2026-12-02
 
 - Complete the child-friendly visual styling across dashboard sections.
