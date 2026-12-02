@@ -45,6 +45,7 @@ import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -62,12 +63,18 @@ import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
 import pl.mojaszkola.app.protocol.isUsableForAccountSwitch
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
+import pl.mojaszkola.app.update.AppUpdateCheckResult
+import pl.mojaszkola.app.update.AppUpdateContent
+import pl.mojaszkola.app.update.AppUpdateDownloadState
+import pl.mojaszkola.app.update.AppUpdateManager
+import pl.mojaszkola.app.update.AppUpdateRelease
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as MojaSzkolaApplication).appContainer
         val switchPreferences = getSharedPreferences("librus_account_switch", MODE_PRIVATE)
+        val appUpdateManager = AppUpdateManager(applicationContext)
         setContent {
             MojaSzkolaApp(
                 onRestoreSession = {
@@ -171,7 +178,15 @@ class MainActivity : ComponentActivity() {
                             LibrusAutoRefreshScheduler.schedule(applicationContext, it)
                         }
                     }
-                }
+                },
+                onCheckAppUpdate = { appUpdateManager.checkForUpdate(BuildConfig.VERSION_NAME) },
+                onStartAppUpdateDownload = { release ->
+                    withContext(Dispatchers.IO) { appUpdateManager.startDownload(release) }
+                },
+                onAppUpdateDownloadState = {
+                    withContext(Dispatchers.IO) { appUpdateManager.downloadState() }
+                },
+                onInstallAppUpdate = { appUpdateManager.openInstaller(this@MainActivity) }
             )
         }
     }
@@ -195,7 +210,11 @@ private fun MojaSzkolaApp(
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
     initialAutoRefreshHours: Int,
     onSetAutoRefreshHours: suspend (Int) -> Unit,
-    onLogin: suspend (String, String) -> Unit
+    onLogin: suspend (String, String) -> Unit,
+    onCheckAppUpdate: suspend () -> AppUpdateCheckResult,
+    onStartAppUpdateDownload: suspend (AppUpdateRelease) -> AppUpdateDownloadState,
+    onAppUpdateDownloadState: suspend () -> AppUpdateDownloadState?,
+    onInstallAppUpdate: () -> String?
 ) {
     val autofillManager = LocalContext.current.getSystemService(AutofillManager::class.java)
     var login by remember { mutableStateOf("") }
@@ -234,6 +253,11 @@ private fun MojaSzkolaApp(
     var refreshingAll by remember { mutableStateOf(false) }
     var autoRefreshHours by remember { mutableIntStateOf(initialAutoRefreshHours) }
     var refreshOnAccountSwitch by remember { mutableStateOf(initialRefreshOnAccountSwitch) }
+    var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
+    var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
+    var appUpdateChecking by remember { mutableStateOf(false) }
+    var appUpdateStartingDownload by remember { mutableStateOf(false) }
+    var appUpdateInstallMessage by remember { mutableStateOf<String?>(null) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -293,6 +317,31 @@ private fun MojaSzkolaApp(
         } finally {
             if (authenticated) dashboardFreshness = onDashboardFreshness(weekStart)
             restoreChecking = false
+        }
+    }
+
+    LaunchedEffect(dashboardTab) {
+        if (dashboardTab == 4) {
+            appUpdateDownloadState = onAppUpdateDownloadState()
+            if (appUpdateCheckResult == null) {
+                appUpdateChecking = true
+                try {
+                    appUpdateCheckResult = onCheckAppUpdate()
+                } finally {
+                    appUpdateChecking = false
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(dashboardTab, (appUpdateDownloadState as? AppUpdateDownloadState.Downloading)?.id) {
+        if (dashboardTab == 4 && appUpdateDownloadState is AppUpdateDownloadState.Downloading) {
+            while (true) {
+                delay(1000)
+                val latest = onAppUpdateDownloadState()
+                appUpdateDownloadState = latest
+                if (latest !is AppUpdateDownloadState.Downloading) break
+            }
         }
     }
 
@@ -514,6 +563,42 @@ private fun MojaSzkolaApp(
                             }
                         }
                     )
+                    if (dashboardTab == 4) {
+                        AppUpdateContent(
+                            currentVersion = BuildConfig.VERSION_NAME,
+                            checkResult = appUpdateCheckResult,
+                            downloadState = appUpdateDownloadState,
+                            checking = appUpdateChecking,
+                            startingDownload = appUpdateStartingDownload,
+                            installMessage = appUpdateInstallMessage,
+                            onCheck = {
+                                if (!appUpdateChecking) scope.launch {
+                                    appUpdateChecking = true
+                                    appUpdateInstallMessage = null
+                                    try {
+                                        appUpdateCheckResult = onCheckAppUpdate()
+                                        appUpdateDownloadState = onAppUpdateDownloadState()
+                                    } finally {
+                                        appUpdateChecking = false
+                                    }
+                                }
+                            },
+                            onDownload = { release ->
+                                if (!appUpdateStartingDownload) scope.launch {
+                                    appUpdateStartingDownload = true
+                                    appUpdateInstallMessage = null
+                                    try {
+                                        appUpdateDownloadState = onStartAppUpdateDownload(release)
+                                    } finally {
+                                        appUpdateStartingDownload = false
+                                    }
+                                }
+                            },
+                            onInstall = {
+                                appUpdateInstallMessage = onInstallAppUpdate()
+                            }
+                        )
+                    }
                     if (dashboardTab == 4) {
                     Button(onClick = {
                         scope.launch {
