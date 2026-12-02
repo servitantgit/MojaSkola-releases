@@ -24,6 +24,8 @@ import org.junit.Test
 class LibrusAuthenticationTransportTest {
     private lateinit var server: MockWebServer
     private lateinit var transport: LibrusAuthenticationTransport
+    private lateinit var cookieJar: TestPortMappingCookieJar
+    private lateinit var baseClient: OkHttpClient
 
     @Before
     fun setUp() {
@@ -42,8 +44,8 @@ class LibrusAuthenticationTransportTest {
         server.useHttps(serverCertificates.sslSocketFactory())
         server.start()
 
-        val cookieJar = TestPortMappingCookieJar(LibrusCookieJar())
-        val client = OkHttpClient.Builder()
+        cookieJar = TestPortMappingCookieJar(LibrusCookieJar())
+        baseClient = OkHttpClient.Builder()
             .sslSocketFactory(clientCertificates.sslSocketFactory(), clientCertificates.trustManager)
             .dns(Dns { listOf(InetAddress.getByName("127.0.0.1")) })
             .addNetworkInterceptor { chain ->
@@ -66,7 +68,7 @@ class LibrusAuthenticationTransportTest {
         transport = LibrusAuthenticationTransport(
             cookieJar,
             LibrusRedirectResolver(),
-            client
+            baseClient
         )
     }
 
@@ -157,6 +159,26 @@ class LibrusAuthenticationTransportTest {
             )
         }
         assertNotNull(server.takeRequest())
+    }
+
+    @Test
+    fun propagatesSessionSnapshotPersistenceFailure() {
+        server.enqueue(MockResponse(code = 200, body = "ok"))
+        val failingTransport = LibrusAuthenticationTransport(
+            cookieJar,
+            LibrusRedirectResolver(),
+            baseClient,
+            onResponse = { throw IllegalStateException("synthetic snapshot write failure") }
+        )
+        val request = Request.Builder()
+            .url("https://api.librus.pl/start")
+            .get()
+            .build()
+
+        assertThrows(IllegalStateException::class.java) {
+            failingTransport.execute(request)
+        }
+        assertEquals(1, server.requestCount)
     }
 
     @Test

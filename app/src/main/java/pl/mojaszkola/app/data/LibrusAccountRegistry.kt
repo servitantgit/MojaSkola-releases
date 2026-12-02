@@ -43,7 +43,9 @@ class LibrusAccountRegistry(
         val existing = current.accounts.indexOfFirst { it.accountId == id }
         val updated = if (existing >= 0) {
             current.accounts.toMutableList().also {
-                it[existing] = it[existing].copy(displayName = displayName.trim())
+                it[existing] = it[existing].copy(
+                    displayName = displayName.trim().ifBlank { it[existing].displayName }
+                )
             }
         } else {
             check(current.accounts.size < maxAccounts) { "Maximum number of Librus accounts reached" }

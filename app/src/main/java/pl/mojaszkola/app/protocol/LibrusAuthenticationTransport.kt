@@ -32,12 +32,14 @@ fun interface LibrusAuthenticationExecutor {
 class LibrusAuthenticationTransport internal constructor(
     cookieJar: CookieJar,
     private val redirectResolver: LibrusRedirectResolver,
-    baseClient: OkHttpClient
+    baseClient: OkHttpClient,
+    private val onResponse: (() -> Unit)? = null
 ) : LibrusAuthenticationExecutor {
     constructor(
         cookieJar: LibrusCookieJar,
-        redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver()
-    ) : this(cookieJar, redirectResolver, OkHttpClient())
+        redirectResolver: LibrusRedirectResolver = LibrusRedirectResolver(),
+        onResponse: (() -> Unit)? = null
+    ) : this(cookieJar, redirectResolver, OkHttpClient(), onResponse)
 
     private val client = baseClient.newBuilder()
         .followRedirects(false)
@@ -57,6 +59,7 @@ class LibrusAuthenticationTransport internal constructor(
 
         while (true) {
             client.newCall(currentRequest).execute().use { response ->
+                onResponse?.invoke()
                 val location = response.header("Location")
                 val isRedirect = response.code in REDIRECT_STATUS_RANGE && !location.isNullOrBlank()
 

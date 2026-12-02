@@ -1,6 +1,7 @@
 package pl.mojaszkola.app
 
 import android.os.Bundle
+import android.view.autofill.AutofillManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -55,12 +60,14 @@ import pl.mojaszkola.app.protocol.LibrusHomeworkRepository
 import pl.mojaszkola.app.protocol.LibrusTimetableResult
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 import pl.mojaszkola.app.protocol.SessionRestoreResult
+import pl.mojaszkola.app.protocol.isUsableForAccountSwitch
 import pl.mojaszkola.app.data.LibrusAccountRegistrySnapshot
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val container = (application as MojaSzkolaApplication).appContainer
+        val switchPreferences = getSharedPreferences("librus_account_switch", MODE_PRIVATE)
         setContent {
             MojaSzkolaApp(
                 onRestoreSession = {
@@ -75,17 +82,35 @@ class MainActivity : ComponentActivity() {
                 onLogout = {
                     withContext(Dispatchers.IO) {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
-                        if (activeId == null) container.logoutLibrus() else container.removeLibrusAccount(activeId)
-                        LibrusAutoRefreshScheduler.schedule(applicationContext, container.librusAccountRegistry.snapshot().activeAccountId)
+                        if (activeId == null) container.logoutLibrus() else container.logoutLibrusAccount(activeId)
+                        LibrusAutoRefreshScheduler.schedule(applicationContext, null)
+                    }
+                },
+                onRemoveAccount = { accountId ->
+                    withContext(Dispatchers.IO) {
+                        container.removeLibrusAccount(accountId)
+                        LibrusAutoRefreshScheduler.schedule(
+                            applicationContext,
+                            container.librusAccountRegistry.snapshot().activeAccountId
+                        )
                     }
                 },
                 onAccountSnapshot = {
                     withContext(Dispatchers.IO) { container.librusAccountRegistry.snapshot() }
                 },
+                onLoadCachedDashboard = { accountId, weekStart ->
+                    withContext(Dispatchers.IO) { container.loadCachedLibrusDashboard(accountId, weekStart) }
+                },
+                initialRefreshOnAccountSwitch = switchPreferences.getBoolean("refresh_on_switch", false),
+                onSetRefreshOnAccountSwitch = { enabled ->
+                    switchPreferences.edit().putBoolean("refresh_on_switch", enabled).apply()
+                },
                 onSelectAccount = { accountId ->
                     withContext(Dispatchers.IO) {
-                        container.selectLibrusAccount(accountId).also {
-                            LibrusAutoRefreshScheduler.schedule(applicationContext, accountId)
+                        container.selectLibrusAccount(accountId).also { result ->
+                            if (result.isUsableForAccountSwitch()) {
+                                LibrusAutoRefreshScheduler.schedule(applicationContext, accountId)
+                            }
                         }
                     }
                 },
@@ -156,7 +181,11 @@ class MainActivity : ComponentActivity() {
 private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
+    onRemoveAccount: suspend (String) -> Unit,
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
+    onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
+    initialRefreshOnAccountSwitch: Boolean,
+    onSetRefreshOnAccountSwitch: (Boolean) -> Unit,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onLoadProfile: suspend () -> LibrusProfileResult,
     onLoadGrades: suspend () -> LibrusGradesResult,
@@ -168,6 +197,7 @@ private fun MojaSzkolaApp(
     onSetAutoRefreshHours: suspend (Int) -> Unit,
     onLogin: suspend (String, String) -> Unit
 ) {
+    val autofillManager = LocalContext.current.getSystemService(AutofillManager::class.java)
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -184,6 +214,7 @@ private fun MojaSzkolaApp(
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
+    var pendingAccountRemoval by remember { mutableStateOf<pl.mojaszkola.app.data.LibrusAccountEntry?>(null) }
     var restoreChecking by remember { mutableStateOf(true) }
     var restoredLocally by remember { mutableStateOf(false) }
     var restoredStatus by remember { mutableStateOf<String?>(null) }
@@ -202,6 +233,7 @@ private fun MojaSzkolaApp(
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
     var autoRefreshHours by remember { mutableIntStateOf(initialAutoRefreshHours) }
+    var refreshOnAccountSwitch by remember { mutableStateOf(initialRefreshOnAccountSwitch) }
     val currentWeekStart = remember { LocalDate.now().with(DayOfWeek.MONDAY).toString() }
     var weekStart by remember { mutableStateOf(currentWeekStart) }
     val scope = rememberCoroutineScope()
@@ -299,14 +331,19 @@ private fun MojaSzkolaApp(
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
                     accounts.forEachIndexed { index, account ->
-                        Button(
+                        Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                        Button(
+                            modifier = Modifier.weight(1f),
                             enabled = !loading && account.accountId != activeAccountId,
                             onClick = {
                                 loading = true
                                 scope.launch {
                                     try {
-                                        when (onSelectAccount(account.accountId)) {
+                                        val restoreResult = onSelectAccount(account.accountId)
+                                        when (restoreResult) {
                                             SessionRestoreResult.RestoredAndValidated,
                                             SessionRestoreResult.SessionValidationUnavailable,
                                             SessionRestoreResult.SessionValidationUnknown,
@@ -323,33 +360,62 @@ private fun MojaSzkolaApp(
                                                 homework = emptyList()
                                                 homeworkStatus = null
                                                 authenticated = true
-                                                val refreshed = onAccountSnapshot()
-                                                accounts = refreshed.accounts
-                                                activeAccountId = refreshed.activeAccountId
-                                                val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                }
                                                 val refreshedAccountSnapshot = onAccountSnapshot()
                                                 accounts = refreshedAccountSnapshot.accounts
-                                                if (profileAuthorized) {
-                                                    val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                                activeAccountId = refreshedAccountSnapshot.activeAccountId
+                                                if (refreshOnAccountSwitch) {
+                                                    val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
+                                                        diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
                                                     }
-                                                    if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
+                                                    if (profileAuthorized) {
+                                                        val classAuthorized = loadClass(onLoadClass, { profileLoading = it }, { classStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (classAuthorized) loadTimetable(onLoadTimetable, weekStart, { timetableLoading = it }, { timetable = it }, { timetableStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
+                                                        if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
+                                                            diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
+                                                        }
                                                     }
-                                                    if (authenticated) loadGrades(onLoadGrades, { gradesLoading = it }, { grades = it }, { gradesStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                    }
-                                                    if (authenticated) loadHomework(onLoadHomework, loadTeacherSubjectsForHomework(onLoadTimetable, currentWeekStart, timetable), { homeworkLoading = it }, { homework = it }, { homeworkStatus = it; reportStatus(it) }) {
-                                        diagnosticMessage = "Запит до Librus повернув HTTP 401 (Unauthorized). Обліковий запис і збережена сесія не видаляються автоматично."
-                                                    }
+                                                } else {
+                                                    val cached = onLoadCachedDashboard(account.accountId, weekStart)
+                                                    profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                                                    classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                                    timetable = cached.timetable
+                                                    timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                                    grades = cached.grades.orEmpty()
+                                                    gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                                    homework = cached.homework.orEmpty()
+                                                    homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                                    restoredLocally = true
+                                                    restoredStatus = "Обліковий запис перемкнено без звернення до Librus. Показано локальний кеш."
                                                 }
                                                 dashboardFreshness = onDashboardFreshness(weekStart)
                                             }
                                             else -> {
-                                                authenticated = false
-                                                errorMessage = "Не вдалося відновити сесію цього облікового запису."
+                                                // A registry entry is only an account label; it does not prove a session exists.
+                                                when (restoreResult) {
+                                                    SessionRestoreResult.NoSavedSession -> {
+                                                        errorMessage = "Для цього облікового запису немає збереженої сесії. Увійдіть у нього повторно. Попередній обліковий запис залишиться збереженим."
+                                                        addingAccount = true
+                                                        authenticated = false
+                                                    }
+                                                    SessionRestoreResult.SessionExpired -> {
+                                                        errorMessage = "Сесія цього облікового запису завершилася. Увійдіть у нього повторно. Попередній обліковий запис залишиться збереженим."
+                                                        addingAccount = true
+                                                        authenticated = false
+                                                    }
+                                                    SessionRestoreResult.CatalogUnavailable -> {
+                                                        errorMessage = "Не вдалося завантажити каталог Librus для перевірки сесії. Поточний обліковий запис не змінено."
+                                                    }
+                                                    else -> {
+                                                        errorMessage = "Не вдалося відновити сесію цього облікового запису. Поточний обліковий запис не змінено."
+                                                    }
+                                                }
                                             }
                                         }
                                     } finally {
@@ -360,6 +426,11 @@ private fun MojaSzkolaApp(
                         ) {
                             Text((if (account.accountId == activeAccountId) "✓ " else "") +
                                 account.displayName.ifBlank { "Обліковий запис ${index + 1}" })
+                        }
+                        TextButton(
+                            enabled = !loading,
+                            onClick = { pendingAccountRemoval = account }
+                        ) { Text("Видалити") }
                         }
                     }
                     if (accounts.size < 3) {
@@ -389,6 +460,11 @@ private fun MojaSzkolaApp(
                         dashboardFreshness = dashboardFreshness,
                         refreshingAll = refreshingAll,
                         autoRefreshHours = autoRefreshHours,
+                        refreshOnAccountSwitch = refreshOnAccountSwitch,
+                        onRefreshOnAccountSwitchChange = { enabled ->
+                            refreshOnAccountSwitch = enabled
+                            onSetRefreshOnAccountSwitch(enabled)
+                        },
                         onAutoRefreshHoursChange = { hours ->
                             autoRefreshHours = hours
                             scope.launch { onSetAutoRefreshHours(hours) }
@@ -485,7 +561,7 @@ private fun MojaSzkolaApp(
                     OutlinedTextField(
                         value = login,
                         onValueChange = { login = it; errorMessage = null },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
                         label = { Text("Логін Librus") },
                         singleLine = true,
                         enabled = !loading && !restoreChecking,
@@ -495,7 +571,7 @@ private fun MojaSzkolaApp(
                     OutlinedTextField(
                         value = password,
                         onValueChange = { password = it; errorMessage = null },
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
                         label = { Text("Пароль") },
                         singleLine = true,
                         enabled = !loading,
@@ -517,6 +593,8 @@ private fun MojaSzkolaApp(
                                 scope.launch {
                                     try {
                                         onLogin(login.trim(), password)
+                                        // Ask Android Autofill to save credentials only after successful authentication.
+                                        autofillManager?.commit()
                                         val snapshot = onAccountSnapshot()
                                         accounts = snapshot.accounts
                                         activeAccountId = snapshot.activeAccountId
@@ -572,6 +650,77 @@ private fun MojaSzkolaApp(
             }
             }
         }
+    }
+    pendingAccountRemoval?.let { account ->
+        AlertDialog(
+            onDismissRequest = { pendingAccountRemoval = null },
+            title = { Text("Видалити обліковий запис?") },
+            text = {
+                Text("Буде видалено сесію та локальний кеш цього облікового запису. Інші облікові записи не зміняться.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !loading,
+                    onClick = {
+                        pendingAccountRemoval = null
+                        scope.launch {
+                            loading = true
+                            try {
+                                val wasActive = account.accountId == activeAccountId
+                                onRemoveAccount(account.accountId)
+                                val snapshot = onAccountSnapshot()
+                                accounts = snapshot.accounts
+                                activeAccountId = snapshot.activeAccountId
+                                if (wasActive) {
+                                    authenticated = false
+                                    restoredLocally = false
+                                    restoredStatus = null
+                                    profileStatus = null
+                                    classStatus = null
+                                    timetable = null
+                                    timetableStatus = null
+                                    grades = emptyList()
+                                    gradesStatus = null
+                                    homework = emptyList()
+                                    homeworkStatus = null
+                                    login = ""
+                                    password = ""
+                                    addingAccount = false
+
+                                    val nextAccountId = snapshot.activeAccountId
+                                    if (nextAccountId != null) {
+                                        val restoreResult = onSelectAccount(nextAccountId)
+                                        if (restoreResult.isUsableForAccountSwitch()) {
+                                            authenticated = true
+                                            val cached = onLoadCachedDashboard(nextAccountId, weekStart)
+                                            profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
+                                            classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."
+                                            timetable = cached.timetable
+                                            timetableStatus = if (cached.timetable == null) "Розклад цього тижня ще не кешовано." else null
+                                            grades = cached.grades.orEmpty()
+                                            gradesStatus = if (cached.grades == null) "Оцінки ще не кешовано." else null
+                                            homework = cached.homework.orEmpty()
+                                            homeworkStatus = if (cached.homework == null) "Завдання ще не кешовано." else null
+                                            restoredLocally = true
+                                            restoredStatus = "Попередній обліковий запис видалено. Відкрито локальні дані наступного."
+                                            dashboardFreshness = onDashboardFreshness(weekStart)
+                                        } else {
+                                            addingAccount = true
+                                            errorMessage = "Обліковий запис видалено. Для наступного облікового запису потрібно увійти повторно."
+                                        }
+                                    }
+                                }
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    }
+                ) { Text("Видалити") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAccountRemoval = null }) { Text("Скасувати") }
+            }
+        )
     }
     diagnosticMessage?.let { message ->
         AlertDialog(

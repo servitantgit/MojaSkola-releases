@@ -38,6 +38,18 @@ class LibrusAccountRegistryTest {
         assertEquals("New", result.accounts.single().displayName)
     }
 
+
+    @Test
+    fun reauthenticatingSameLoginWithoutDisplayNameKeepsExistingLabel() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        registry.add("student", "Student One")
+
+        val result = registry.add("STUDENT")
+
+        assertEquals(1, result.accounts.size)
+        assertEquals("Student One", result.accounts.single().displayName)
+    }
+
     @Test
     fun supportsThreeAccountsAndRejectsFourth() {
         val registry = LibrusAccountRegistry(MemoryStorage())
@@ -62,6 +74,19 @@ class LibrusAccountRegistryTest {
 
         assertEquals(firstId, afterRemoval.activeAccountId)
         assertEquals(listOf(firstId), afterRemoval.accounts.map { it.accountId })
+    }
+
+    @Test
+    fun removingNonActiveAccountKeepsCurrentSelection() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        val first = registry.add("one")
+        val firstId = first.activeAccountId!!
+        val secondId = registry.add("two").activeAccountId!!
+
+        val result = registry.remove(firstId)
+
+        assertEquals(secondId, result.activeAccountId)
+        assertEquals(listOf(secondId), result.accounts.map { it.accountId })
     }
 
     @Test

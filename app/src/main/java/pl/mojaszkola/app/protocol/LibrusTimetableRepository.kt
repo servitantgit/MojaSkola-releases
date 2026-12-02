@@ -90,11 +90,12 @@ class LibrusTimetableRepository(
             response.statusCode !in 200..299 -> LibrusTimetableResult.Unknown
             !isJson(response.contentType) -> LibrusTimetableResult.Unknown
             else -> {
-                val week = parseWeek(weekStart, response.body) ?: return LibrusTimetableResult.Unknown
+                val directoryMaps = loadDirectoryMaps()
+                val week = parseWeek(weekStart, response.body, directoryMaps) ?: return LibrusTimetableResult.Unknown
                 when (val substitutions = loadSubstitutions(weekStart)) {
                     SubstitutionLoadResult.Unauthorized -> LibrusTimetableResult.Unauthorized
                     is SubstitutionLoadResult.Records -> {
-                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources))
+                        val enriched = week.copy(days = enrichDays(week.days, substitutions.records, substitutions.resources, week.resources, directoryMaps))
                         runCatching { cache?.write(enriched) }
                         LibrusTimetableResult.Success(enriched)
                     }
@@ -165,20 +166,22 @@ class LibrusTimetableRepository(
         return records to resources
     }
 
-    private fun enrichDays(days: Map<String, List<LibrusTimetableLesson>>, records: List<JsonObject>, resources: JsonObject?): Map<String, List<LibrusTimetableLesson>> {
+    private fun enrichDays(days: Map<String, List<LibrusTimetableLesson>>, records: List<JsonObject>, substitutionResources: JsonObject?, timetableResources: JsonObject?, directoryMaps: ResourceMaps): Map<String, List<LibrusTimetableLesson>> {
         if (records.isEmpty()) return days
-        val maps = ResourceMaps.from(resources)
+        val maps = ResourceMaps.from(timetableResources).merge(ResourceMaps.from(substitutionResources)).merge(directoryMaps)
         val indexed = records.mapNotNull { record ->
             val date = substitutionDate(record) ?: return@mapNotNull null
             val number = substitutionNumber(record) ?: return@mapNotNull null
-            val originalTeacher = maps.personName(record["OrgTeacher"] ?: record["ReplacedTeacher"] ?: record["TeacherFrom"])
-            val teacher = maps.personName(record["Teacher"] ?: record["SubstituteTeacher"] ?: record["TeacherTo"])
-            val originalSubject = maps.subjectName(record["OrgSubject"] ?: record["SubjectFrom"])
-            val subject = maps.subjectName(record["Subject"] ?: record["SubjectTo"])
+            val originalTeacher = listOf("OrgTeacher", "ReplacedTeacher", "TeacherFrom").firstNotNullOfOrNull { maps.personName(record[it]) }
+            val teacher = listOf("Teacher", "SubstituteTeacher", "TeacherTo").firstNotNullOfOrNull { maps.personName(record[it]) }
+            val originalSubject = listOf("OrgSubject", "SubjectFrom").firstNotNullOfOrNull { maps.subjectName(record[it]) }
+            val subject = listOf("Subject", "SubjectTo").firstNotNullOfOrNull { maps.subjectName(record[it]) }
+            val originalRoom = listOf("OrgClassroom", "OrgRoom", "ClassroomFrom", "RoomFrom").firstNotNullOfOrNull { maps.roomName(record[it]) }
+            val room = listOf("Classroom", "Room", "ClassroomTo", "RoomTo").firstNotNullOfOrNull { maps.roomName(record[it]) }
             val note = listOf("Note", "SubstitutionNote", "Reason", "Description").firstNotNullOfOrNull {
                 (record[it] as? JsonPrimitive)?.content?.takeIf { value -> value.isNotBlank() }
             }
-            (date to number) to SubstitutionValues(teacher, originalTeacher, subject, originalSubject, note)
+            (date to number) to SubstitutionValues(teacher, originalTeacher, subject, originalSubject, room, originalRoom, note)
         }.toMap()
         if (indexed.isEmpty()) return days
         return days.mapValues { (date, lessons) -> lessons.map { lesson ->
@@ -187,18 +190,27 @@ class LibrusTimetableRepository(
                 ?: lesson.teacher.takeIf { values.teacher != null && values.teacher != lesson.teacher }
             val originalSubject = values.originalSubject ?: lesson.originalSubject
                 ?: lesson.subject.takeIf { values.subject != null && values.subject != lesson.subject }
+            val originalRoom = values.originalRoom ?: lesson.originalRoom
+                ?: lesson.room.takeIf { values.room != null && values.room != lesson.room }
             val teacher = values.teacher ?: lesson.teacher
             val subject = values.subject ?: lesson.subject
+            val room = values.room ?: lesson.room
             val note = values.note ?: lesson.substitutionNote
             val differs = (originalTeacher != null && originalTeacher != teacher) ||
-                (originalSubject != null && originalSubject != subject) || !note.isNullOrBlank()
-            lesson.copy(subject = subject, teacher = teacher, substitution = lesson.substitution || differs,
+                (originalSubject != null && originalSubject != subject) ||
+                (originalRoom != null && originalRoom != room) || !note.isNullOrBlank()
+            lesson.copy(subject = subject, teacher = teacher, room = room, substitution = lesson.substitution || differs,
                 originalSubject = originalSubject?.takeIf { it.isNotBlank() },
-                originalTeacher = originalTeacher?.takeIf { it.isNotBlank() }, substitutionNote = note)
+                originalTeacher = originalTeacher?.takeIf { it.isNotBlank() },
+                originalRoom = originalRoom?.takeIf { it.isNotBlank() }, substitutionNote = note)
         } }
     }
 
-    private data class SubstitutionValues(val teacher: String?, val originalTeacher: String?, val subject: String?, val originalSubject: String?, val note: String?)
+    private data class SubstitutionValues(
+        val teacher: String?, val originalTeacher: String?,
+        val subject: String?, val originalSubject: String?,
+        val room: String?, val originalRoom: String?, val note: String?
+    )
 
     private fun substitutionDate(record: JsonObject): String? {
         val keys = listOf("Date", "date", "Day", "day", "LessonDate", "lessonDate", "From", "from", "StartDate", "startDate")
@@ -254,7 +266,51 @@ class LibrusTimetableRepository(
                 (lesson?.get(it) as? JsonPrimitive)?.content?.toIntOrNull()
             }
     }
-    private fun parseWeek(weekStart: String, body: String?): LibrusTimetableWeek? {
+    /** Loads the same global directories as FSC; missing optional endpoints remain non-fatal. */
+    private fun loadDirectoryMaps(): ResourceMaps = ResourceMaps(
+        subjects = loadDirectory("subjects", "Subjects", "Subject", "Items", nameKeys = arrayOf("Name", "name", "Short")),
+        users = loadDirectory("users", "Users", "User", "Items", nameKeys = arrayOf("FirstName", "LastName", "Name", "name")),
+        classrooms = loadDirectory("classrooms", "Classrooms", "Classroom", "Items", nameKeys = arrayOf("Name", "name", "Symbol", "symbol", "Number"))
+    )
+
+    private fun loadDirectory(endpointId: String, vararg collectionKeys: String, nameKeys: Array<String>): Map<String, String> {
+        val request = runCatching { requestFactory.create(endpointId) }.getOrNull() ?: return emptyMap()
+        val response = runCatching { executor.execute(request) }.getOrNull() ?: return emptyMap()
+        if (response.statusCode !in 200..299 || !isJson(response.contentType) || response.body.isNullOrBlank()) {
+            return emptyMap()
+        }
+        val root = runCatching { Json.parseToJsonElement(response.body!!) }.getOrNull() ?: return emptyMap()
+        val objectRoot = root as? JsonObject
+        val collection = when (root) {
+            is JsonArray -> root.toList()
+            is JsonObject -> {
+                val source = root["Resources"] as? JsonObject
+                val value = collectionKeys.firstNotNullOfOrNull { root[it] ?: source?.get(it) }
+                    ?: root["Items"] ?: root
+                when (value) {
+                    is JsonArray -> value.toList()
+                    is JsonObject -> value.values.toList()
+                    else -> emptyList()
+                }
+            }
+            else -> emptyList()
+        }
+        val result = mutableMapOf<String, String>()
+        collection.filterIsInstance<JsonObject>().forEach { item ->
+            val id = (item["Id"] ?: item["id"]).asJsonString() ?: return@forEach
+            val name = if ("FirstName" in nameKeys || "LastName" in nameKeys) {
+                listOfNotNull(item["FirstName"].asJsonString(), item["LastName"].asJsonString())
+                    .joinToString(" ").takeIf { it.isNotBlank() }
+                    ?: nameKeys.firstNotNullOfOrNull { item[it].asJsonString()?.takeIf(String::isNotBlank) }
+            } else {
+                nameKeys.firstNotNullOfOrNull { item[it].asJsonString()?.takeIf(String::isNotBlank) }
+            }
+            if (!name.isNullOrBlank()) result[id] = name
+        }
+        return result
+    }
+
+    private fun parseWeek(weekStart: String, body: String?, directoryMaps: ResourceMaps): LibrusTimetableWeek? {
         if (body.isNullOrBlank()) return null
         val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return null
         val timetable = when (val value = root["Timetable"] ?: root["timetable"]) {
@@ -263,7 +319,7 @@ class LibrusTimetableRepository(
             else -> null
         } ?: return null
         val resources = (root["Resources"] ?: root["resources"]) as? JsonObject
-        val maps = ResourceMaps.from(resources)
+        val maps = ResourceMaps.from(resources).merge(directoryMaps)
         val days = timetable.entries
             .filter { (date, _) -> DATE_KEY_PATTERN.matches(date) }
             .associate { (date, entries) -> date to normalizeDay(date, entries, maps) }
@@ -396,6 +452,12 @@ class LibrusTimetableRepository(
         val users: Map<String, String>,
         val classrooms: Map<String, String>
     ) {
+        fun merge(other: ResourceMaps) = ResourceMaps(
+            subjects = subjects + other.subjects,
+            users = users + other.users,
+            classrooms = classrooms + other.classrooms
+        )
+
         fun subjectName(ref: JsonElement?): String? =
             resolve(ref, subjects, "Name", "name", "Short")
 
@@ -428,11 +490,39 @@ class LibrusTimetableRepository(
         companion object {
             fun from(resources: JsonObject?): ResourceMaps {
                 if (resources == null) return ResourceMaps(emptyMap(), emptyMap(), emptyMap())
-                return ResourceMaps(
-                    subjects = index(resources["Subjects"] ?: resources["subjects"], "Name", "name", "Short"),
-                    users = index(resources["Users"] ?: resources["users"] ?: resources["Teachers"], "FirstName", "LastName", "Name", "name"),
-                    classrooms = index(resources["Classrooms"] ?: resources["classrooms"], "Name", "name", "Symbol", "symbol", "Number")
-                )
+                val subjects = index(resources["Subjects"] ?: resources["subjects"], "Name", "name", "Short").toMutableMap()
+                val users = index(resources["Users"] ?: resources["users"] ?: resources["Teachers"], "FirstName", "LastName", "Name", "name").toMutableMap()
+                val classrooms = index(resources["Classrooms"] ?: resources["classrooms"], "Name", "name", "Symbol", "symbol", "Number").toMutableMap()
+
+                // FSC fallback: some Librus payloads put typed resources in otherwise
+                // unrelated buckets and identify them through the resource Url.
+                resources.forEach { (bucketName, bucket) ->
+                    val items = when (bucket) {
+                        is JsonArray -> bucket.toList()
+                        is JsonObject -> bucket.values.toList()
+                        else -> emptyList()
+                    }
+                    items.forEach { item ->
+                        val objects = when (item) {
+                            is JsonObject -> listOf(item) + item.values.filterIsInstance<JsonObject>()
+                            else -> emptyList()
+                        }
+                        objects.forEach resourceLoop@{ resource ->
+                            val id = (resource["Id"] ?: resource["id"]).asJsonString() ?: return@resourceLoop
+                            val url = resource["Url"].asJsonString().orEmpty()
+                            val type = "$bucketName $url"
+                            when {
+                                type.contains("Classroom", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "Name", "name", "Symbol", "symbol", "Number")[id]?.let { classrooms[id] = it }
+                                type.contains("Subject", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "Name", "name", "Short")[id]?.let { subjects[id] = it }
+                                type.contains("User", ignoreCase = true) || type.contains("Teacher", ignoreCase = true) ->
+                                    index(JsonArray(listOf(resource)), "FirstName", "LastName", "Name", "name")[id]?.let { users[id] = it }
+                            }
+                        }
+                    }
+                }
+                return ResourceMaps(subjects, users, classrooms)
             }
 
             private fun index(bucket: JsonElement?, vararg nameKeys: String): Map<String, String> {

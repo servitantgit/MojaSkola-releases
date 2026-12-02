@@ -79,13 +79,25 @@ class LibrusAuthenticationCoordinatorTest {
         jar.restoreCookies(requiredCookies())
         sessionPersistence.persistEstablishedSession(gateway)
         jar.clear()
+        var serverValidationCalled = false
+        var networkCatalogLoadCalled = false
         val coordinator = LibrusAuthenticationCoordinator(
-            loadCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") },
+            loadCatalog = {
+                networkCatalogLoadCalled = true
+                error("account switching must not refresh the protocol catalog")
+            },
             loginAction = { _, _, _ -> error("login must not run during restore") },
-            sessionPersistence = sessionPersistence
+            sessionPersistence = sessionPersistence,
+            validateSession = {
+                serverValidationCalled = true
+                error("account switching must not contact the Librus validation endpoint")
+            },
+            loadCachedCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") }
         )
 
         assertEquals(SessionRestoreResult.RestoredLocally, coordinator.restoreSession())
+        assertFalse(serverValidationCalled)
+        assertFalse(networkCatalogLoadCalled)
         assertTrue(jar.hasRequiredSessionCookies(gateway))
     }
 
@@ -165,6 +177,18 @@ class LibrusAuthenticationCoordinatorTest {
         assertTrue(jar.hasRequiredSessionCookies(gateway))
         jar.clear()
         assertTrue(saved.restoreSession(gateway))
+    }
+
+
+    @Test
+    fun onlyRestorableSessionOutcomesAllowAccountSwitch() {
+        assertTrue(SessionRestoreResult.RestoredLocally.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.RestoredAndValidated.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.SessionValidationUnavailable.isUsableForAccountSwitch())
+        assertTrue(SessionRestoreResult.SessionValidationUnknown.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.NoSavedSession.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.SessionExpired.isUsableForAccountSwitch())
+        assertFalse(SessionRestoreResult.CatalogUnavailable.isUsableForAccountSwitch())
     }
 
     private fun persistence(jar: LibrusCookieJar): LibrusSessionPersistence {

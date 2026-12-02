@@ -32,6 +32,36 @@ class HomeworkListPresentationTest {
         assertEquals(emptyList<String>(), sections.past.map { it.id })
     }
 
+    @Test fun examsSortNearestFirstWhileKeepingUndatedItemsLast() {
+        val sections = splitHomeworkItems(
+            listOf(
+                LibrusHomework("far", "Math", "Far exam", "2026-12-20", "", kind = "exam"),
+                LibrusHomework("near", "Math", "Near exam", "2026-12-03", "", kind = "exam"),
+                LibrusHomework("today", "Math", "Today exam", "2026-12-01", "", kind = "exam"),
+                LibrusHomework("undated", "Math", "No date", "", "", kind = "exam")
+            ),
+            LocalDate.parse("2026-12-01"),
+            nearestFirst = true
+        )
+        assertEquals(listOf("today", "near", "far", "undated"), sections.currentAndFuture.map { it.id })
+    }
+
+    @Test fun examsSortByCalendarDateWhenLibrusReturnsPolishDateFormat() {
+        val sections = splitHomeworkItems(
+            listOf(
+                LibrusHomework("january", "Math", "January exam", "12.01.2027", "", kind = "exam"),
+                LibrusHomework("december-late", "Math", "Later December exam", "20.12.2026", "", kind = "exam"),
+                LibrusHomework("december-early", "Math", "Earlier December exam", "05.12.2026", "", kind = "exam")
+            ),
+            LocalDate.parse("2026-12-01"),
+            nearestFirst = true
+        )
+        assertEquals(
+            listOf("december-early", "december-late", "january"),
+            sections.currentAndFuture.map { it.id }
+        )
+    }
+
     @Test fun malformedDatesAreNotSilentlyHidden() {
         val sections = splitHomeworkItems(
             listOf(LibrusHomework("invalid", "Math", "Invalid date", "not-a-date", "")),
