@@ -11,7 +11,6 @@ import pl.mojaszkola.app.protocol.LibrusCookieJar
 
 class LibrusSessionPersistenceTest {
     private val gateway = "https://synergia.librus.pl/".toHttpUrl()
-    private val api = "https://api.librus.pl/OAuth/Authorization".toHttpUrl()
 
     @Test
     fun persistsAndRestoresOnlyAnEstablishedSession() {
@@ -49,11 +48,11 @@ class LibrusSessionPersistenceTest {
         persistence.persistEstablishedSession(gateway)
         val initialWrites = storage.writeCount
 
-        jar.saveFromResponse(api, listOf(cookie("analytics", "one", "librus.pl")))
-        jar.saveFromResponse(api, listOf(sessionCookie("DZIENNIKSID", "session-a")))
+        jar.saveFromResponse(gateway, listOf(cookie("analytics", "one", "librus.pl")))
+        jar.saveFromResponse(gateway, listOf(sessionCookie("DZIENNIKSID", "session-a")))
         assertEquals(initialWrites, storage.writeCount)
 
-        jar.saveFromResponse(api, listOf(sessionCookie("DZIENNIKSID", "rotated-session")))
+        jar.saveFromResponse(gateway, listOf(sessionCookie("DZIENNIKSID", "rotated-session")))
         assertEquals(initialWrites + 1, storage.writeCount)
 
         jar.clear()
