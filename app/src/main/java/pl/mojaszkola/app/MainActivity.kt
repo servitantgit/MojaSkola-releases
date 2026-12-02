@@ -82,8 +82,17 @@ class MainActivity : ComponentActivity() {
                 onLogout = {
                     withContext(Dispatchers.IO) {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
-                        if (activeId == null) container.logoutLibrus() else container.removeLibrusAccount(activeId)
-                        LibrusAutoRefreshScheduler.schedule(applicationContext, container.librusAccountRegistry.snapshot().activeAccountId)
+                        if (activeId == null) container.logoutLibrus() else container.logoutLibrusAccount(activeId)
+                        LibrusAutoRefreshScheduler.schedule(applicationContext, activeId)
+                    }
+                },
+                onRemoveAccount = { accountId ->
+                    withContext(Dispatchers.IO) {
+                        container.removeLibrusAccount(accountId)
+                        LibrusAutoRefreshScheduler.schedule(
+                            applicationContext,
+                            container.librusAccountRegistry.snapshot().activeAccountId
+                        )
                     }
                 },
                 onAccountSnapshot = {
@@ -172,6 +181,7 @@ class MainActivity : ComponentActivity() {
 private fun MojaSzkolaApp(
     onRestoreSession: suspend () -> SessionRestoreResult,
     onLogout: suspend () -> Unit,
+    onRemoveAccount: suspend (String) -> Unit,
     onAccountSnapshot: suspend () -> LibrusAccountRegistrySnapshot,
     onLoadCachedDashboard: suspend (String, String) -> CachedLibrusDashboard,
     initialRefreshOnAccountSwitch: Boolean,
@@ -204,6 +214,7 @@ private fun MojaSzkolaApp(
     var addingAccount by remember { mutableStateOf(false) }
     var accounts by remember { mutableStateOf<List<pl.mojaszkola.app.data.LibrusAccountEntry>>(emptyList()) }
     var activeAccountId by remember { mutableStateOf<String?>(null) }
+    var pendingAccountRemoval by remember { mutableStateOf<pl.mojaszkola.app.data.LibrusAccountEntry?>(null) }
     var restoreChecking by remember { mutableStateOf(true) }
     var restoredLocally by remember { mutableStateOf(false) }
     var restoredStatus by remember { mutableStateOf<String?>(null) }
@@ -320,8 +331,12 @@ private fun MojaSzkolaApp(
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
                     accounts.forEachIndexed { index, account ->
-                        Button(
+                        Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                        Button(
+                            modifier = Modifier.weight(1f),
                             enabled = !loading && account.accountId != activeAccountId,
                             onClick = {
                                 loading = true
@@ -411,6 +426,11 @@ private fun MojaSzkolaApp(
                         ) {
                             Text((if (account.accountId == activeAccountId) "✓ " else "") +
                                 account.displayName.ifBlank { "Обліковий запис ${index + 1}" })
+                        }
+                        TextButton(
+                            enabled = !loading,
+                            onClick = { pendingAccountRemoval = account }
+                        ) { Text("Видалити") }
                         }
                     }
                     if (accounts.size < 3) {
@@ -630,6 +650,54 @@ private fun MojaSzkolaApp(
             }
             }
         }
+    }
+    pendingAccountRemoval?.let { account ->
+        AlertDialog(
+            onDismissRequest = { pendingAccountRemoval = null },
+            title = { Text("Видалити обліковий запис?") },
+            text = {
+                Text("Буде видалено сесію та локальний кеш цього облікового запису. Інші облікові записи не зміняться.")
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = !loading,
+                    onClick = {
+                        pendingAccountRemoval = null
+                        scope.launch {
+                            loading = true
+                            try {
+                                val wasActive = account.accountId == activeAccountId
+                                onRemoveAccount(account.accountId)
+                                val snapshot = onAccountSnapshot()
+                                accounts = snapshot.accounts
+                                activeAccountId = snapshot.activeAccountId
+                                if (wasActive) {
+                                    authenticated = false
+                                    restoredLocally = false
+                                    restoredStatus = null
+                                    profileStatus = null
+                                    classStatus = null
+                                    timetable = null
+                                    timetableStatus = null
+                                    grades = emptyList()
+                                    gradesStatus = null
+                                    homework = emptyList()
+                                    homeworkStatus = null
+                                    login = ""
+                                    password = ""
+                                    addingAccount = false
+                                }
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    }
+                ) { Text("Видалити") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAccountRemoval = null }) { Text("Скасувати") }
+            }
+        )
     }
     diagnosticMessage?.let { message ->
         AlertDialog(
