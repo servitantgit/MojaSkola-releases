@@ -66,6 +66,11 @@ class LibrusCookieJar : CookieJar {
         return REQUIRED_SESSION_COOKIES.all { it in names }
     }
 
+    /** Checks whether a named cookie is currently valid for the supplied trusted URL. */
+    @Synchronized
+    fun hasCookie(url: HttpUrl, name: String): Boolean =
+        loadForRequest(url).any { it.name == name }
+
     /** Returns a defensive copy for encrypted session snapshot creation. */
     @Synchronized
     fun snapshotCookies(): List<Cookie> {
@@ -107,7 +112,7 @@ class LibrusCookieJar : CookieJar {
 
     private fun sessionCookieState(): Map<CookieIdentity, SessionCookieState> =
         cookies.asSequence()
-            .filter { it.name in REQUIRED_SESSION_COOKIES }
+            .filter { it.name in PERSISTED_SESSION_COOKIES }
             .associate {
                 CookieIdentity(it.name, it.domain, it.path) to
                     SessionCookieState(it.value, it.hostOnly, it.expiresAt, it.secure, it.httpOnly)
@@ -150,6 +155,7 @@ class LibrusCookieJar : CookieJar {
 
     companion object {
         val REQUIRED_SESSION_COOKIES = setOf("DZIENNIKSID", "SDZIENNIKSID")
+        private val PERSISTED_SESSION_COOKIES = REQUIRED_SESSION_COOKIES + setOf("oauth_token", "DeviceCookie")
         private const val MAX_RESTORED_COOKIES = 100
     }
 }

@@ -25,7 +25,10 @@ class LibrusAuthenticationCoordinator(
     private val validateSession: (ProtocolCatalog) -> LibrusSessionValidationResult = {
         LibrusSessionValidationResult.Unknown
     },
-    private val loadCachedCatalog: () -> CatalogLoadResult = loadCatalog
+    private val loadCachedCatalog: () -> CatalogLoadResult = loadCatalog,
+    private val refreshSessionAction: (ProtocolCatalog) -> LibrusSessionRefreshResult = {
+        LibrusSessionRefreshResult.NotRefreshed
+    }
 ) {
     @Throws(IOException::class, LibrusLoginRejectedException::class, LibrusSessionNotEstablishedException::class)
     fun login(login: String, password: String): LibrusLoginSession {
@@ -83,6 +86,12 @@ class LibrusAuthenticationCoordinator(
         } else {
             SessionRestoreResult.NoSavedSession
         }
+    }
+
+    /** Renews an idle Synergia session without asking for the user's password. */
+    fun refreshSession(): LibrusSessionRefreshResult {
+        val catalog = availableCatalog() ?: return LibrusSessionRefreshResult.Unavailable
+        return refreshSessionAction(catalog)
     }
 
     private var lastCatalogFailed = false

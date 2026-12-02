@@ -1,0 +1,78 @@
+package pl.mojaszkola.app.protocol
+
+import java.io.IOException
+import okhttp3.Cookie
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LibrusSessionRefresherTest {
+    private val gateway = "https://synergia.librus.pl/gateway/api/2.0/Me".toHttpUrl()
+
+    @Test
+    fun acceptsRefreshOnlyWhenResponseSetsUsableOauthCookie() {
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            assertEquals(LibrusSessionRefresher.REFRESH_URL, request.url)
+            saveRefreshedCookies(jar, request.url)
+            LibrusAuthenticationHttpResponse(
+                statusCode = 200,
+                body = "",
+                contentType = "text/plain",
+                location = null,
+                finalUrl = request.url,
+                setCookieNames = setOf("oauth_token", "SDZIENNIKSID")
+            )
+        }
+
+        val result = LibrusSessionRefresher(jar, executor).refresh(gateway)
+
+        assertEquals(LibrusSessionRefreshResult.Refreshed, result)
+        assertTrue(jar.hasCookie(gateway, "oauth_token"))
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+    }
+
+    @Test
+    fun doesNotAcceptHttp200WithoutOauthCookie() {
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(200, "", "text/plain", null, request.url)
+        }
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, LibrusSessionRefresher(jar, executor).refresh(gateway))
+    }
+
+    @Test
+    fun doesNotAcceptNonSuccessfulRefreshResponse() {
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { request ->
+            LibrusAuthenticationHttpResponse(401, "", "text/plain", null, request.url)
+        }
+        assertEquals(LibrusSessionRefreshResult.NotRefreshed, LibrusSessionRefresher(jar, executor).refresh(gateway))
+    }
+
+    @Test
+    fun reportsNetworkFailureWithoutInvalidatingSession() {
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val executor = LibrusAuthenticationExecutor { throw IOException("offline") }
+        assertEquals(LibrusSessionRefreshResult.Unavailable, LibrusSessionRefresher(jar, executor).refresh(gateway))
+        assertTrue(jar.hasRequiredSessionCookies(gateway))
+    }
+
+    private fun saveRefreshedCookies(jar: LibrusCookieJar, url: HttpUrl) {
+        jar.saveFromResponse(url, listOf(
+            Cookie.Builder().name("oauth_token").value("fresh-token")
+                .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build(),
+            Cookie.Builder().name("SDZIENNIKSID").value("rotated-session")
+                .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
+        ))
+    }
+
+    private fun requiredCookies(): List<Cookie> = listOf(
+        Cookie.Builder().name("DZIENNIKSID").value("session-a")
+            .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build(),
+        Cookie.Builder().name("SDZIENNIKSID").value("session-b")
+            .hostOnlyDomain("synergia.librus.pl").path("/").secure().httpOnly().build()
+    )
+}

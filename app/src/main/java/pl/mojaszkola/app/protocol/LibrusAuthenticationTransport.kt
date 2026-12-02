@@ -2,6 +2,7 @@ package pl.mojaszkola.app.protocol
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
@@ -13,7 +14,8 @@ data class LibrusAuthenticationHttpResponse(
     val body: String?,
     val contentType: String?,
     val location: String?,
-    val finalUrl: HttpUrl
+    val finalUrl: HttpUrl,
+    val setCookieNames: Set<String> = emptySet()
 )
 
 fun interface LibrusAuthenticationExecutor {
@@ -80,7 +82,9 @@ class LibrusAuthenticationTransport internal constructor(
                     body = body,
                     contentType = response.header("Content-Type"),
                     location = location,
-                    finalUrl = currentRequest.url
+                    finalUrl = currentRequest.url,
+                    setCookieNames = Cookie.parseAll(currentRequest.url, response.headers)
+                        .mapTo(linkedSetOf()) { it.name }
                 )
             }
         }

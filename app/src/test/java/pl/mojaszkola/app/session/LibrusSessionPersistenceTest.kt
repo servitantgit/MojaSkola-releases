@@ -40,6 +40,23 @@ class LibrusSessionPersistenceTest {
     }
 
     @Test
+    fun persistsOauthTokenRotationEvenWhenRequiredSessionCookiesAreUnchanged() {
+        val storage = CountingStorage()
+        val store = EncryptedSessionStore(storage, Base64TestCipher())
+        val jar = LibrusCookieJar().apply { restoreCookies(requiredCookies()) }
+        val persistence = LibrusSessionPersistence(store, LibrusCookieSnapshotCodec(), jar)
+        persistence.persistEstablishedSession(gateway)
+        val initialWrites = storage.writeCount
+
+        jar.saveFromResponse(gateway, listOf(cookie("oauth_token", "fresh-token", "synergia.librus.pl")))
+
+        assertEquals(initialWrites + 1, storage.writeCount)
+        jar.clear()
+        assertTrue(persistence.restoreSession(gateway))
+        assertEquals("fresh-token", jar.loadForRequest(gateway).first { it.name == "oauth_token" }.value)
+    }
+
+    @Test
     fun automaticallyPersistsChangedSessionCookiesButNotUnrelatedOrIdenticalCookies() {
         val storage = CountingStorage()
         val store = EncryptedSessionStore(storage, Base64TestCipher())

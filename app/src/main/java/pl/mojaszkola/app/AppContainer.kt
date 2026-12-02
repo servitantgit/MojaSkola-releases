@@ -37,6 +37,8 @@ import pl.mojaszkola.app.protocol.LibrusProfileResult
 import pl.mojaszkola.app.protocol.LibrusProfileCache
 import pl.mojaszkola.app.protocol.LibrusProfile
 import pl.mojaszkola.app.protocol.LibrusSessionValidator
+import pl.mojaszkola.app.protocol.LibrusSessionRefresher
+import pl.mojaszkola.app.protocol.LibrusSessionRefreshResult
 import pl.mojaszkola.app.protocol.ProtocolAuthenticationRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
@@ -344,6 +346,13 @@ class AppContainer(
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val factory = ProtocolRequestFactory(endpoints, resolver)
                     LibrusSessionValidator(factory, accountTransport(id)).validate()
+                },
+                refreshSessionAction = { catalog ->
+                    val endpoints = ProtocolEndpointCatalog.from(catalog)
+                    val resolver = ProtocolUrlResolver(catalog, endpoints)
+                    val gateway = ProtocolRequestFactory(endpoints, resolver)
+                        .create(LibrusSessionValidator.ME_ENDPOINT_ID).url
+                    LibrusSessionRefresher(runtime.cookieJar, accountTransport(id)).refresh(gateway)
                 }
             )
         }
@@ -585,8 +594,11 @@ class AppContainer(
     private fun refreshAccountData(
         accountId: String,
         weekStart: String,
-        diagnostics: MutableList<SyncDiagnostic>? = null
+        diagnostics: MutableList<SyncDiagnostic>? = null,
+        sessionRetryCount: Int = 0,
+        skipSessionRefresh: Boolean = false
     ): AccountSyncOutcome {
+        val diagnosticsStartIndex = diagnostics?.size ?: 0
         val id = LibrusAccountId.fromValue(accountId)
         val accountLabel = librusAccountRegistry.snapshot().accounts
             .firstOrNull { it.accountId == accountId }?.displayName.orEmpty().ifBlank { "Обліковий запис" }
@@ -604,8 +616,22 @@ class AppContainer(
         }
         // A 401 from an individual data feed is not proof that the whole Librus
         // session expired. Confirm it against the protected /Me gateway endpoint.
-        fun handleUnauthorized(module: String): AccountSyncOutcome =
-            when (accountCoordinator(id).restoreAndValidateSession()) {
+        fun handleUnauthorized(module: String): AccountSyncOutcome {
+            if (sessionRetryCount == 0 &&
+                accountCoordinator(id).refreshSession() == LibrusSessionRefreshResult.Refreshed
+            ) {
+                diagnostics?.let {
+                    while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
+                }
+                return refreshAccountData(
+                    accountId = accountId,
+                    weekStart = weekStart,
+                    diagnostics = diagnostics,
+                    sessionRetryCount = 1,
+                    skipSessionRefresh = true
+                )
+            }
+            return when (accountCoordinator(id).restoreAndValidateSession()) {
                 pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
                 pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> markRequiresLogin(module)
                 pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
@@ -620,6 +646,7 @@ class AppContainer(
                     AccountSyncOutcome.Unavailable
                 }
             }
+        }
         when (accountCoordinator(id).restoreSession()) {
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> Unit
             pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession,
@@ -633,6 +660,31 @@ class AppContainer(
             pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> {
                 record("Авторизація", SyncDiagnosticCodes.INVALID_RESPONSE)
                 return AccountSyncOutcome.Unavailable
+            }
+        }
+
+        if (!skipSessionRefresh) {
+            when (accountCoordinator(id).refreshSession()) {
+                LibrusSessionRefreshResult.Refreshed -> Unit
+                LibrusSessionRefreshResult.Unavailable -> {
+                    record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                    return AccountSyncOutcome.Unavailable
+                }
+                LibrusSessionRefreshResult.NotRefreshed -> when (accountCoordinator(id).restoreAndValidateSession()) {
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredAndValidated -> Unit
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.SessionExpired,
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.NoSavedSession -> return markRequiresLogin("Авторизація")
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnavailable,
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.CatalogUnavailable -> {
+                        record("Авторизація", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+                        return AccountSyncOutcome.Unavailable
+                    }
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.SessionValidationUnknown,
+                    pl.mojaszkola.app.protocol.SessionRestoreResult.RestoredLocally -> {
+                        record("Авторизація", SyncDiagnosticCodes.INVALID_RESPONSE)
+                        return AccountSyncOutcome.Unavailable
+                    }
+                }
             }
         }
 

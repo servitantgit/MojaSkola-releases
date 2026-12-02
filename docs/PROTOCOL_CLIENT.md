@@ -36,6 +36,10 @@ The codec produces plaintext and must be passed to `EncryptedSessionStore`, neve
 
 The persistence service is account-scoped. `LibrusAuthenticationCoordinator` writes the initial snapshot after `LibrusLoginClient` confirms both required session cookies against the final gateway URL; subsequent writes are triggered only by a change to the required session cookies in `LibrusCookieJar`. The current UI reports successful authentication only after encrypted persistence returns successfully. On launch it invokes local snapshot restoration and distinguishes restored, absent, and catalog-unavailable states. The restored state is not represented as server-validated. Logout clears the cookie jar and encrypted snapshot. No credentials are included in the snapshot.
 
+## Session renewal
+
+Synergia's `oauth_token` cookie is short-lived and can expire after roughly ten minutes without a request, even while the companion session cookies remain stored. Before a foreground synchronization, the app calls the fixed trusted endpoint `GET https://synergia.librus.pl/refreshToken` with the selected account's cookie jar. A refresh is accepted only when Librus returns HTTP 200, the response explicitly sets `oauth_token`, and that cookie is valid for the protected gateway URL. A 200 response without the cookie is not treated as renewal. If renewal does not succeed, the app checks `/Me`; only a confirmed 401 marks the account as requiring password login. Network failures preserve the session and cached data. A data-module 401 gets one refresh-and-retry attempt before `/Me` validation. Refresh cookie rotations, including `oauth_token` and `DeviceCookie`, are included in encrypted session snapshot updates. Each account continues to use its own cookie jar and encrypted snapshot.
+
 ## Authentication transport
 
 `LibrusCookieJar` stores cookies in memory, accepts them only from trusted HTTPS Librus hosts, verifies cookie-domain matching against the response host, and relies on OkHttp for domain, path, expiry, and Secure matching when loading them. A session is considered established only when both required Synergia cookies match the gateway host.
