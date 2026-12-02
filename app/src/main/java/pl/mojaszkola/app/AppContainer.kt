@@ -46,6 +46,7 @@ import pl.mojaszkola.app.protocol.ProtocolCatalogRepository
 import pl.mojaszkola.app.protocol.ProtocolEndpointCatalog
 import pl.mojaszkola.app.protocol.ProtocolRequestFactory
 import pl.mojaszkola.app.protocol.ProtocolUrlResolver
+import pl.mojaszkola.app.protocol.isUsableForAccountSwitch
 import pl.mojaszkola.app.session.AndroidKeystoreSessionCipher
 import pl.mojaszkola.app.session.EncryptedSessionStore
 import pl.mojaszkola.app.session.LibrusAccountSessionFactory
