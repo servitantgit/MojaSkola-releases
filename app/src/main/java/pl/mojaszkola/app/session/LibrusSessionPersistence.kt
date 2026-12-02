@@ -26,6 +26,13 @@ class LibrusSessionPersistence(
         }
     }
 
+    /** Prevents an old account gateway from persisting cookies mid-way through a new login. */
+    fun beginLoginAttempt() {
+        synchronized(persistenceLock) {
+            gatewayUrl = null
+        }
+    }
+
     fun persistEstablishedSession(gatewayUrl: HttpUrl) {
         synchronized(persistenceLock) {
             this.gatewayUrl = gatewayUrl
