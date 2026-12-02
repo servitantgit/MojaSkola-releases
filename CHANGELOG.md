@@ -20,6 +20,10 @@
 
 ## [Unreleased]
 
+- After manual sync, prompt sequentially for each Librus account requiring reauthentication; verify the entered login belongs to the selected child, sync each successful login once, and allow skipping to the next account without removing cached data.
+- Preserve other registered accounts and their login state when reauthenticating one account.
+
+
 ## [0.1.14] - 2026-12-02
 
 - Make the dashboard's daily plan time-aware: completed and cancelled lessons are no longer counted as remaining, and the card updates while the app stays open.
