@@ -20,6 +20,8 @@ With JDK 17 installed, run:
 ./gradlew assembleDebug testDebugUnitTest
 ```
 
+GitHub Actions runs the release build and unit tests for release commits on `main`, then publishes the signed APK and SHA-256 checksum to GitHub Releases.
+
 ## Privacy and architecture
 
 - The Android app communicates directly with Librus.
