@@ -23,6 +23,9 @@ class ProtocolCatalogRepositoryTest {
         assertEquals("librus-synergia", catalog.protocolId)
         assertEquals("https://synergia.librus.pl/gateway/api/2.0", catalog.baseUrls["gateway"])
         assertEquals(1, catalog.engineApiLevel)
+        val endpoints = ProtocolEndpointCatalog.from(catalog)
+        assertEquals("/Me", endpoints["me"]?.path)
+        assertEquals("/Classes", endpoints["class"]?.path)
     }
 
     @Test
@@ -63,7 +66,8 @@ class ProtocolCatalogRepositoryTest {
               },
               "security": {"httpsOnly": true},
               "endpoints": [
-                {"id": "me", "method": "GET", "baseUrlId": "gateway", "path": "/Me"}
+                {"id": "me", "method": "GET", "baseUrlId": "gateway", "path": "/Me"},
+                {"id": "class", "method": "GET", "baseUrlId": "gateway", "path": "/Classes"}
               ],
               "compatibility": {
                 "engineApiLevel": 1,
