@@ -52,6 +52,18 @@
       "path": "/Subjects"
     },
     {
+      "id": "me",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Me"
+    },
+    {
+      "id": "class",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Classes"
+    },
+    {
       "id": "users",
       "method": "GET",
       "baseUrlId": "gateway",
@@ -90,8 +102,7 @@
       "baseUrlId": "gateway",
       "path": "/Substitutions",
       "query": {
-        "weekStart": "YYYY-MM-DD",
-        "optional": true
+        "weekStart": "YYYY-MM-DD"
       }
     },
     {
@@ -208,9 +219,6 @@
   "compatibility": {
     "engineApiLevel": 1,
     "minimumEngineVersion": "1.0.0",
-    "unknownOptionalFields": "ignore",
-    "unknownResponseShape": "mark-source-unavailable-and-preserve-last-known-good-data",
-    "incompatibleChanges": "require-engine-update",
     "catalogExecutable": false,
     "arbitraryRemoteCode": false
   }
