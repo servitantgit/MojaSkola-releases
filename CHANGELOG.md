@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Replace the continuous weekly timetable list with Monday–Friday day tabs, defaulting to the current weekday; keep previous/next/current-week navigation and show one selected day's lessons at a time.
+- Display the complete Monday–Sunday timetable as expandable day sections, with today expanded by default for the current week; retain previous/next/current-week navigation and keep the remaining days available for future clubs and activities.
 
 - Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
 
