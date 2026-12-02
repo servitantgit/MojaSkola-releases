@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.10] - 2026-12-02
+
+- Fix update discovery by querying GitHub's latest stable release endpoint, which correctly exposes 0.1.9 to installed 0.1.8 clients.
+
 ## [0.1.9] - 2026-12-02
 
 - Sort the dashboard's latest-grade preview and each subject's grade list newest-first, placing records without a usable date last.
