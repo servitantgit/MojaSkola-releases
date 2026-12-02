@@ -311,20 +311,9 @@ class AppContainer(
     private fun accountRuntime(accountId: LibrusAccountId) =
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
 
-    /** Persists any rotated session cookies after successful or redirect responses. */
+    /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
     private fun accountTransport(accountId: LibrusAccountId, factory: ProtocolRequestFactory): LibrusAuthenticationTransport {
-        val runtime = accountRuntime(accountId)
-        val gatewayUrl = runCatching { factory.create(LibrusSessionValidator.ME_ENDPOINT_ID).url }.getOrNull()
-        return LibrusAuthenticationTransport(runtime.cookieJar, onResponse = {
-            gatewayUrl?.let { url ->
-                try {
-                    runtime.persistence.persistIfEstablishedSession(url)
-                } catch (error: Exception) {
-                    Log.e("MojaSzkolaAuth", "Account session snapshot write failed: ${error::class.simpleName}")
-                    throw error
-                }
-            }
-        })
+        return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
     }
 
     /** Creates an authentication coordinator bound exclusively to one account's cookie jar and encrypted store. */
