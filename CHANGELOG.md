@@ -1,9 +1,12 @@
 # Changelog
 
+## [0.1.12] - 2026-12-02
+
+- Use the existing complete vector artwork directly as both the application and launcher activity icon, bypassing adaptive-icon resource resolution that did not display on the target device.
+
 ## [0.1.11] - 2026-12-02
 
-- Restore the adaptive launcher icon resources in the application manifest so Android displays the supplied book/checkmark artwork correctly.
-- Keep the existing adaptive foreground, navy background, and monochrome icon resources; do not replace them with a standalone bitmap.
+- Restore adaptive launcher icon references in the application manifest. This did not resolve the missing launcher icon on the target device; the next release uses the existing vector icon directly.
 
 ## [0.1.10] - 2026-12-02
 
@@ -12,21 +15,16 @@
 ## [0.1.9] - 2026-12-02
 
 - Sort the dashboard's latest-grade preview and each subject's grade list newest-first, placing records without a usable date last.
-
 - Point the launcher and round launcher icons directly to the original supplied WebP artwork so Android uses the complete icon image instead of the adaptive foreground wrapper.
 - Keep the original artwork file unchanged; only the manifest icon resource references are updated.
-
 
 ## [0.1.8] - 2026-12-02
 
 - Publish the stable signed APK and SHA-256 checksum through GitHub Releases.
-
 - Add launch-time in-app update prompts and automatic handoff to Android's package installer after APK download.
 - Keep startup, account switching, and timetable navigation local-first; unify manual and scheduled sync across registered accounts.
 
-
 - Check GitHub Releases automatically on app launch, show an update prompt, download the APK after confirmation, and automatically open Android's installer when the download finishes. Resume installation after granting Android's install-from-this-source permission.
-
 - Make the encrypted Room cache the only source used by startup, account switching, and timetable navigation; none of these actions contacts Librus.
 - Unify manual and scheduled synchronization so both refresh every registered account through one per-account-locked coordinator.
 - Remove the separate startup/session-probe request. Detect expired sessions only during a real data sync, preserve cached data, and persist a per-account reauthentication-required flag to suppress repeated unauthorized requests until login.
@@ -37,27 +35,15 @@
 - Publish signed APKs from a marked commit on `main`; no Android Studio installation is required for CI builds.
 - Bundle the validated Librus protocol catalog in the APK and remove the runtime dependency on a separate catalog service.
 - Bump Android `versionName` to `0.1.8-rc.1` and `versionCode` to `9`.
-
-- Add an in-app GitHub Releases updater with version-aware release discovery, APK download through Android DownloadManager, optional SHA-256 verification, and the standard Android package installer.
-
-- Bundle the validated Librus protocol catalog in the APK and remove the runtime network dependency on a separate catalog service.
-
 - Make account switching local and cache-first. Manual and periodic refresh share one synchronization flow.
-
 - Prevent orientation and screen-size changes from recreating the launcher Activity and resetting the authenticated Compose state; recover a missing encrypted snapshot from that account's still-valid in-memory cookies; surface session snapshot write failures instead of silently ignoring them.
-
 - Expose Librus login and password fields to Android Autofill and commit the form after successful authentication so the configured password manager can offer to save and later fill credentials.
-
 - When a saved account has no usable session, open its reauthentication form instead of leaving the account switch appearing unresponsive; preserve the previous account and its dashboard.
 - Preserve the saved child display name when reauthenticating with the same login, and log safe categories for missing, incomplete, or unreadable encrypted session snapshots.
-
 - Allow switching to an account even without a saved session, retaining access to its local cache.
 - Show distinct account-switch messages for missing sessions, expired sessions, and unavailable protocol catalogs; log only the non-sensitive restore result category.
-
 - Display the complete Monday–Sunday timetable as expandable day sections, with today expanded by default for the current week; retain previous/next/current-week navigation and keep the remaining days available for future clubs and activities.
-
 - Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
-
 - Persist account-scoped Librus session-cookie rotations after each HTTP response so the encrypted snapshot does not remain stuck on the login-time cookies.
 - Load Librus `/Subjects`, `/Users`, and `/Classrooms` directories when parsing timetable and substitution IDs.
 - Resolve timetable resource references through a fallback scan of resource buckets by `Url` type, including classrooms, subjects, and teachers.
