@@ -133,7 +133,11 @@ class AppUpdateManager(context: Context) {
                 if (body.length > MAX_RELEASES_RESPONSE_CHARS) {
                     return@withContext AppUpdateCheckResult.Failed("Відповідь сервера оновлень завелика.")
                 }
-                val releases = parseReleases(json.parseToJsonElement(body) as? JsonArray, currentVersion)
+                val latestRelease = json.parseToJsonElement(body) as? JsonObject
+                val releases = parseReleases(
+                    latestRelease?.let { JsonArray(listOf(it)) },
+                    currentVersion
+                )
                 val latest = releases.maxWithOrNull { left, right ->
                     compareAppVersions(left.version, right.version) ?: 0
                 }
@@ -293,7 +297,7 @@ class AppUpdateManager(context: Context) {
         private const val KEY_DOWNLOAD_SHA256 = "download_sha256"
         private const val KEY_AUTO_INSTALL = "auto_install_after_download"
         private const val INVALID_DOWNLOAD_ID = -1L
-        private const val RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSzkola/releases?per_page=30"
+        private const val RELEASES_API = "https://api.github.com/repos/servitantgit/MojaSzkola/releases/latest"
         private const val APK_MIME_TYPE = "application/vnd.android.package-archive"
         private const val MAX_RELEASES_RESPONSE_CHARS = 2 * 1024 * 1024
         private val APK_NAME_PATTERN = Regex("""^mojaszkola-([0-9A-Za-z.+-]+)\.apk$""")
