@@ -1,8 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.15] - 2026-12-02
 
-- Extend the child-friendly dashboard styling across timetable, grades, homework/tests, and account settings while preserving existing navigation and data behavior.
+- Complete the child-friendly visual styling across dashboard sections.
+- Add a persistent light/dark appearance setting in the account/settings tab, with matching Material color schemes and theme-aware surfaces.
+- Bump Android `versionName` to `0.1.15` and `versionCode` to `17`.
+
+## [Unreleased]
 
 ## [0.1.14] - 2026-12-02
 

@@ -21,6 +21,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -76,6 +77,18 @@ private val MojaSzkolaColorScheme = lightColorScheme(
     surface = Color.White, onSurface = Color(0xFF1D2943),
     surfaceVariant = Color(0xFFEDF0F7), onSurfaceVariant = Color(0xFF78839B),
     outline = Color(0xFFDCE2EF), error = Color(0xFFD95F66)
+)
+private val MojaSzkolaDarkColorScheme = darkColorScheme(
+    primary = Color(0xFFADB7FF), onPrimary = Color(0xFF17245F),
+    primaryContainer = Color(0xFF35447F), onPrimaryContainer = Color(0xFFE2E6FF),
+    secondary = Color(0xFF80D8BC), onSecondary = Color(0xFF063B2D),
+    secondaryContainer = Color(0xFF205846), onSecondaryContainer = Color(0xFFB8F2DC),
+    tertiary = Color(0xFFFFB978), onTertiary = Color(0xFF492400),
+    tertiaryContainer = Color(0xFF70451F), onTertiaryContainer = Color(0xFFFFDCC0),
+    background = Color(0xFF111522), onBackground = Color(0xFFE8ECF7),
+    surface = Color(0xFF191F2E), onSurface = Color(0xFFE8ECF7),
+    surfaceVariant = Color(0xFF252D40), onSurfaceVariant = Color(0xFFB0BAD0),
+    outline = Color(0xFF414B62), error = Color(0xFFFFB4AB)
 )
 private val MojaSzkolaShapes = Shapes(
     small = RoundedCornerShape(12.dp),
@@ -189,7 +202,14 @@ private fun MojaSzkolaApp(
     onAppUpdateDownloadState: suspend () -> AppUpdateDownloadState?,
     onInstallAppUpdate: () -> String?
 ) {
-    val autofillManager = LocalContext.current.getSystemService(AutofillManager::class.java)
+    val context = LocalContext.current
+    val autofillManager = context.getSystemService(AutofillManager::class.java)
+    val appearancePreferences = remember(context) {
+        context.getSharedPreferences("mojaszkola_appearance", android.content.Context.MODE_PRIVATE)
+    }
+    var darkTheme by remember {
+        mutableStateOf(appearancePreferences.getBoolean("dark_theme", false))
+    }
     var login by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
@@ -320,7 +340,7 @@ private fun MojaSzkolaApp(
         }
     }
 
-    MaterialTheme(colorScheme = MojaSzkolaColorScheme, shapes = MojaSzkolaShapes) {
+    MaterialTheme(colorScheme = if (darkTheme) MojaSzkolaDarkColorScheme else MojaSzkolaColorScheme, shapes = MojaSzkolaShapes) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Scaffold(
                 bottomBar = {
@@ -432,6 +452,11 @@ private fun MojaSzkolaApp(
                     }
                     }
                     SchoolDashboardContent(
+                        darkTheme = darkTheme,
+                        onDarkThemeChange = { enabled ->
+                            darkTheme = enabled
+                            appearancePreferences.edit().putBoolean("dark_theme", enabled).apply()
+                        },
                         restoredStatus = restoredStatus,
                         restoredLocally = restoredLocally,
                         timetable = timetable,

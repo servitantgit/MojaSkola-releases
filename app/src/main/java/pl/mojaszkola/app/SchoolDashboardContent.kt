@@ -70,7 +70,9 @@ internal fun SchoolDashboardContent(
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     childName: String,
-    selectedHomeworkKind: String
+    selectedHomeworkKind: String,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit
  ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         when (selectedTab) {
@@ -81,7 +83,7 @@ internal fun SchoolDashboardContent(
             4 -> AccountSettingsContent(
                 childName, restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, autoRefreshHours,
-                onAutoRefreshHoursChange, onRefreshAll
+                onAutoRefreshHoursChange, onRefreshAll, darkTheme, onDarkThemeChange
             )
         }
     }
@@ -98,7 +100,9 @@ private fun AccountSettingsContent(
     refreshingAll: Boolean,
     autoRefreshHours: Int,
     onAutoRefreshHoursChange: (Int) -> Unit,
-    onRefreshAll: () -> Unit
+    onRefreshAll: () -> Unit,
+    darkTheme: Boolean,
+    onDarkThemeChange: (Boolean) -> Unit
 ) {
     var autoRefreshMenuExpanded by remember { mutableStateOf(false) }
     val autoRefreshLabel = when (autoRefreshHours) {
@@ -132,6 +136,15 @@ private fun AccountSettingsContent(
             Button(onClick = onRefreshAll, enabled = !refreshingAll) {
                 Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
             }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Темна тема", fontWeight = FontWeight.SemiBold)
+                    Text(if (darkTheme) "Темне оформлення увімкнено" else "Світле оформлення увімкнено",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                androidx.compose.material3.Switch(checked = darkTheme, onCheckedChange = onDarkThemeChange)
+            }
             TextButton(onClick = { autoRefreshMenuExpanded = true }) {
                 Text("Автооновлення: $autoRefreshLabel")
             }
@@ -158,7 +171,7 @@ internal fun DashboardNavigationBar(selectedTab: Int, onTabSelected: (Int) -> Un
         Triple("Завдання", "📚", 3),
         Triple("Ще", "⚙️", 4)
     )
-    NavigationBar(containerColor = Color(0xFFFDFDFF)) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
         tabs.forEach { (label, icon, index) ->
             NavigationBarItem(
                 selected = selectedTab == index,
@@ -306,15 +319,15 @@ private fun OverviewContent(
 
         OverviewSectionTitle("Останні оцінки", "Усі оцінки") { onOpenTab(2) }
         if (latestGrades.isEmpty()) EmptyState("Оцінок поки немає або вони ще не завантажені.")
-        else Column(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(20.dp))
+        else Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(20.dp))
             .padding(horizontal = 14.dp)) {
             latestGrades.forEachIndexed { index, grade ->
-                if (index > 0) HorizontalDivider(color = Color(0xFFF0F2F7))
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 Row(Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Box(Modifier.size(42.dp).background(Color(0xFFE3F6EE), RoundedCornerShape(14.dp)),
+                    Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center) {
-                        Text(grade.value.ifBlank { "—" }, color = Color(0xFF278D6C),
+                        Text(grade.value.ifBlank { "—" }, color = MaterialTheme.colorScheme.onSecondaryContainer,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -331,7 +344,7 @@ private fun OverviewContent(
         OverviewSectionTitle("Найближчі завдання", "Усі завдання") { onOpenTab(3) }
         if (upcoming.isEmpty()) EmptyState("Домашніх завдань не знайдено.")
         else upcoming.take(3).forEach { item ->
-            Row(Modifier.fillMaxWidth().background(Color.White, RoundedCornerShape(18.dp))
+            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface, RoundedCornerShape(18.dp))
                 .clickable { onOpenTab(3) }.padding(14.dp),
                 verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                 Box(Modifier.size(38.dp).background(Color(0xFFFFF0E5), RoundedCornerShape(13.dp)),
@@ -566,7 +579,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(38.dp).background(Color(0xFFE8EBFF), RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
                             Text("📘", style = MaterialTheme.typography.titleMedium)
                         }
                         Column(Modifier.weight(1f)) {
@@ -606,7 +619,7 @@ internal fun HomeworkTypeSwitcher(
     onSelected: (String) -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().background(Color(0xFFF4F6FC)).padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChip(
@@ -674,7 +687,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).background(if (item.kind == "exam") Color(0xFFFFEAF0) else Color(0xFFFFF0E5), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(42.dp).background(if (item.kind == "exam") MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                     Text(if (item.kind == "exam") "📝" else "✏️", style = MaterialTheme.typography.titleMedium)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -700,23 +713,23 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
 @Composable
 private fun PageHeader(title: String, subtitle: String, emoji: String, badge: String? = null) {
     Row(Modifier.fillMaxWidth().background(
-        Brush.linearGradient(listOf(Color(0xFFE9EDFF), Color(0xFFF2EEFF))),
+        Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)),
         RoundedCornerShape(22.dp)
     ).padding(17.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(52.dp).background(Color.White.copy(alpha = 0.85f), RoundedCornerShape(17.dp)),
+        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(17.dp)),
             contentAlignment = Alignment.Center) {
             Text(emoji, style = MaterialTheme.typography.headlineSmall)
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-                color = Color(0xFF26347F))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Color(0xFF626E9A))
+                color = MaterialTheme.colorScheme.onPrimaryContainer)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         badge?.let {
-            Box(Modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
+            Box(Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
                 Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    color = Color(0xFF5368E8))
+                    color = MaterialTheme.colorScheme.primary)
             }
         }
     }
