@@ -82,3 +82,8 @@ The validator reads only enough structure to establish that the protected direct
 ## Profile integration
 
 After a successful login or a restored session that has been validated by the protected `me` endpoint, the Compose screen requests the current profile on `Dispatchers.IO`. `AppContainer.loadLibrusProfile()` refreshes or reuses the validated protocol catalog, builds the declared `me` request, and executes it through the same application-scoped cookie jar and bounded authentication transport. The UI displays only the optional `User.FirstName` + `User.LastName` combination and never renders raw JSON or undocumented account fields. HTTP 401 triggers local logout; unavailable and unknown outcomes preserve the saved session. The response is held in memory only; local profile caching is not implemented.
+
+
+## Session cookie snapshot refresh
+
+The in-memory `LibrusCookieJar` compares the required `DZIENNIKSID` and `SDZIENNIKSID` cookie state before and after each trusted Librus response. A change is detected by cookie identity (name, domain, path) and value, host-only flag, expiry, Secure, and HttpOnly attributes. The jar notifies its account-scoped `LibrusSessionPersistence` listener once per response, after releasing the jar monitor. The persistence service writes an encrypted snapshot only when both required cookies still match the known trusted gateway. Identical session cookies, unrelated cookies, and ordinary successful responses do not cause writes. Restoring a snapshot establishes the gateway for subsequent change-driven updates; restoring cookies itself does not trigger a write. A validation HTTP 401 still clears the session, while network, ambiguous, and HTTP 5xx validation outcomes preserve the snapshot. Module cache behavior is unchanged.
