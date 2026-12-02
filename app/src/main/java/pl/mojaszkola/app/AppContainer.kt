@@ -312,7 +312,7 @@ class AppContainer(
         accountRuntimes.computeIfAbsent(accountId) { librusAccountSessionFactory.create(it) }
 
     /** Uses the account-scoped cookie jar; snapshot writes are driven by actual cookie changes. */
-    private fun accountTransport(accountId: LibrusAccountId, factory: ProtocolRequestFactory): LibrusAuthenticationTransport {
+    private fun accountTransport(accountId: LibrusAccountId): LibrusAuthenticationTransport {
         return LibrusAuthenticationTransport(accountRuntime(accountId).cookieJar)
     }
 
@@ -327,7 +327,7 @@ class AppContainer(
                     val endpoints = ProtocolEndpointCatalog.from(catalog)
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val factory = ProtocolAuthenticationRequestFactory(endpoints, resolver)
-                    LibrusLoginClient(factory, accountTransport(id, ProtocolRequestFactory(endpoints, resolver)), runtime.cookieJar)
+                    LibrusLoginClient(factory, accountTransport(id), runtime.cookieJar)
                         .login(login, password, ProtocolRequestFactory(endpoints, resolver).create(LibrusSessionValidator.ME_ENDPOINT_ID).url)
                 },
                 sessionPersistence = runtime.persistence,
@@ -335,7 +335,7 @@ class AppContainer(
                     val endpoints = ProtocolEndpointCatalog.from(catalog)
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
                     val factory = ProtocolRequestFactory(endpoints, resolver)
-                    LibrusSessionValidator(factory, accountTransport(id, factory)).validate()
+                    LibrusSessionValidator(factory, accountTransport(id)).validate()
                 }
             )
         }
@@ -434,7 +434,7 @@ class AppContainer(
             }
             override fun write(profile: LibrusProfile) { cache.save("profile", "current", Json.encodeToString(profile)) }
         }
-        return LibrusProfileRepository(pair.second, accountTransport(id, pair.second), profileCache).load()
+        return LibrusProfileRepository(pair.second, accountTransport(id), profileCache).load()
     }
 
     fun loadLibrusClass(accountId: String): LibrusClassResult {
