@@ -52,7 +52,7 @@ TLS-backed MockWebServer integration tests exercise the actual OkHttp transport 
 
 ## Boundaries
 
-This client downloads and validates the protocol description and contains a testable login orchestration layer. It persists an authenticated session across app restarts and exposes the login/logout UI. Personal school data requests and upstream validation of a restored session are not implemented yet. The bundled catalog lists endpoint metadata only; implementation support remains defined by the built-in Kotlin engine and its tests.
+This client loads and validates the bundled protocol description and contains a testable login orchestration layer. It persists an authenticated session across app restarts and exposes the login/logout UI. Personal school data requests and upstream validation of a restored session are not implemented yet. The bundled catalog lists endpoint metadata only; implementation support remains defined by the built-in Kotlin engine and its tests.
 
 
 ## Restored-session validation
@@ -75,7 +75,7 @@ The validator reads only enough structure to establish that the protected direct
 
 ## Profile integration
 
-After a successful login or a restored session that has been validated by the protected `me` endpoint, the Compose screen requests the current profile on `Dispatchers.IO`. `AppContainer.loadLibrusProfile()` refreshes or reuses the validated protocol catalog, builds the declared `me` request, and executes it through the same application-scoped cookie jar and bounded authentication transport. The UI displays only the optional `User.FirstName` + `User.LastName` combination and never renders raw JSON or undocumented account fields. HTTP 401 triggers local logout; unavailable and unknown outcomes preserve the saved session. The response is held in memory only; local profile caching is not implemented.
+After a successful login or a restored session that has been validated by the protected `me` endpoint, the Compose screen requests the current profile on `Dispatchers.IO`. `AppContainer.loadLibrusProfile()` loads the validated bundled protocol catalog, builds the declared `me` request, and executes it through the same application-scoped cookie jar and bounded authentication transport. The UI displays only the optional `User.FirstName` + `User.LastName` combination and never renders raw JSON or undocumented account fields. HTTP 401 triggers local logout; unavailable and unknown outcomes preserve the saved session. The response is held in memory only; local profile caching is not implemented.
 
 
 ## Session cookie snapshot refresh
