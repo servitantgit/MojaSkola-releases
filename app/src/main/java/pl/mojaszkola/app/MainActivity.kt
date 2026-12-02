@@ -763,6 +763,7 @@ private fun MojaSzkolaApp(
             onLoginChange = { reauthLogin = it; reauthError = null },
             onPasswordChange = { reauthPassword = it; reauthError = null },
             onSkip = {
+                reauthLogin = ""
                 reauthPassword = ""
                 reauthError = null
                 val nextIndex = reauthIndex + 1
