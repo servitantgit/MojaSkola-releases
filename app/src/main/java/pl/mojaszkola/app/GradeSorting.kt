@@ -1,7 +1,6 @@
 package pl.mojaszkola.app
 
 import java.time.LocalDate
-import pl.mojaszkola.app.protocol.LibrusGrade
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import pl.mojaszkola.app.protocol.LibrusGrade
