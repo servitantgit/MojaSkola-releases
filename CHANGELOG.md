@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Add structured synchronization diagnostics with stable three-digit codes, account/module context, user-facing explanations, and safe technical details. Show detected problems in the dashboard without exposing credentials, cookies, URLs, or response bodies.
+- Compact the timetable header: remove duplicate headings, combine the lesson count with the page title, and place week dates and navigation controls in one row to leave more screen space for lessons.
 
 ## [0.1.18] - 2026-12-02
 
