@@ -111,3 +111,14 @@ class LibrusAuthenticationCoordinator(
         sessionPersistence.clear()
     }
 }
+
+/** Outcomes that permit the UI to switch to the restored account. */
+fun SessionRestoreResult.isUsableForAccountSwitch(): Boolean = when (this) {
+    SessionRestoreResult.RestoredLocally,
+    SessionRestoreResult.RestoredAndValidated,
+    SessionRestoreResult.SessionValidationUnavailable,
+    SessionRestoreResult.SessionValidationUnknown -> true
+    SessionRestoreResult.SessionExpired,
+    SessionRestoreResult.NoSavedSession,
+    SessionRestoreResult.CatalogUnavailable -> false
+}
