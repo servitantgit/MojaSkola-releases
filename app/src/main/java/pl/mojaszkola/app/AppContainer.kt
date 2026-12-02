@@ -637,8 +637,10 @@ class AppContainer(
         }
 
         var transientFailure = false
+        var successfulModules = 0
         when (val profileResult = loadLibrusProfile(accountId)) {
             is LibrusProfileResult.Success -> {
+                successfulModules++
                 profileResult.profile.displayName?.let { librusAccountRegistry.updateDisplayName(accountId, it) }
             }
             LibrusProfileResult.Unauthorized -> return handleUnauthorized("Профіль")
@@ -646,7 +648,7 @@ class AppContainer(
             LibrusProfileResult.Unknown -> { record("Профіль", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         when (loadLibrusClass(accountId)) {
-            is LibrusClassResult.Success -> Unit
+            is LibrusClassResult.Success -> successfulModules++
             LibrusClassResult.Unauthorized -> return handleUnauthorized("Клас")
             LibrusClassResult.Unavailable -> { record("Клас", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusClassResult.Unknown -> { record("Клас", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
@@ -654,6 +656,7 @@ class AppContainer(
         val timetable = loadLibrusTimetable(accountId, weekStart)
         val teacherSubjects = when (timetable) {
             is LibrusTimetableResult.Success -> {
+                successfulModules++
                 LibrusHomeworkRepository.teacherSubjectMap(timetable.week)
             }
             LibrusTimetableResult.Unauthorized -> return handleUnauthorized("Розклад")
@@ -665,16 +668,19 @@ class AppContainer(
             LibrusTimetableResult.Unknown -> { record("Розклад", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true; emptyMap() }
         }
         when (loadLibrusGrades(accountId)) {
-            is LibrusGradesResult.Success -> Unit
+            is LibrusGradesResult.Success -> successfulModules++
             LibrusGradesResult.Unauthorized -> return handleUnauthorized("Оцінки")
             LibrusGradesResult.Unavailable -> { record("Оцінки", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusGradesResult.Unknown -> { record("Оцінки", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
         }
         when (loadLibrusHomework(accountId, teacherSubjects)) {
-            is LibrusHomeworkResult.Success -> Unit
+            is LibrusHomeworkResult.Success -> successfulModules++
             LibrusHomeworkResult.Unauthorized -> return handleUnauthorized("Завдання")
             LibrusHomeworkResult.Unavailable -> { record("Завдання", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE); transientFailure = true }
             LibrusHomeworkResult.Unknown -> { record("Завдання", SyncDiagnosticCodes.INVALID_RESPONSE); transientFailure = true }
+        }
+        if (transientFailure && successfulModules > 0) {
+            record("Синхронізація", SyncDiagnosticCodes.PARTIAL_SYNC)
         }
         return if (transientFailure) AccountSyncOutcome.Unavailable else AccountSyncOutcome.Updated
     }
