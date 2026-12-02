@@ -229,7 +229,7 @@ private fun TimetableContent(
     val defaultExpandedDay = today.takeIf {
         !it.isBefore(monday) && !it.isAfter(monday.plusDays(6))
     } ?: monday
-    var expandedDay by remember(weekStart) { mutableStateOf(defaultExpandedDay) }
+    var expandedDay by remember(weekStart) { mutableStateOf<LocalDate?>(defaultExpandedDay) }
     val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "НД")
     val weekDates = (0L..6L).map(monday::plusDays)
 
