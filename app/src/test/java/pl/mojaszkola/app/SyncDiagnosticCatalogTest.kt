@@ -24,6 +24,21 @@ class SyncDiagnosticCatalogTest {
     }
 
     @Test
+    fun successfulReauthenticationClearsOnlyThatAccountsDiagnostics() {
+        val firstAccount = SyncDiagnosticCatalog.create("Дитина 1", "Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED)
+        val secondAccount = SyncDiagnosticCatalog.create("Дитина 2", "Розклад", SyncDiagnosticCodes.TEMPORARILY_UNAVAILABLE)
+
+        val remaining = clearSyncDiagnosticsForAccount(listOf(firstAccount, secondAccount), "Дитина 1")
+
+        assertEquals(listOf(secondAccount), remaining)
+    }
+
+    @Test
+    fun clearingDiagnosticsForAccountWithNoErrorsKeepsEmptyList() {
+        assertEquals(emptyList<SyncDiagnostic>(), clearSyncDiagnosticsForAccount(emptyList(), "Дитина"))
+    }
+
+    @Test
     fun httpSpecificCodesAreStable() {
         assertEquals("003", SyncDiagnosticCatalog.create("", "", SyncDiagnosticCodes.ACCESS_FORBIDDEN).code)
         assertEquals("004", SyncDiagnosticCatalog.create("", "", SyncDiagnosticCodes.RATE_LIMITED).code)

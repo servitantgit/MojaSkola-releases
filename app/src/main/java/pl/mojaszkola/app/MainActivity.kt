@@ -776,6 +776,7 @@ private fun MojaSzkolaApp(
                             val snapshot = onAccountSnapshot()
                             accounts = snapshot.accounts
                             activeAccountId = snapshot.activeAccountId
+                            syncDiagnostics = clearSyncDiagnosticsForAccount(syncDiagnostics, account.displayName.ifBlank { "Обліковий запис" })
                             val cached = onLoadCachedDashboard(account.accountId, weekStart)
                             profileStatus = cached.profile?.displayName ?: "Профіль: локальні дані відсутні."
                             classStatus = if (cached.classMetadata == null) "Клас: локальні дані відсутні." else "Дані класу з кешу."

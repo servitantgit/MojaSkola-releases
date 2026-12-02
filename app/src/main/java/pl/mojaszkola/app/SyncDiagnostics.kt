@@ -39,3 +39,9 @@ object SyncDiagnosticCatalog {
         return SyncDiagnostic(accountLabel, module, code, entry.first, entry.second, entry.third)
     }
 }
+
+
+internal fun clearSyncDiagnosticsForAccount(
+    diagnostics: List<SyncDiagnostic>,
+    accountLabel: String
+): List<SyncDiagnostic> = diagnostics.filterNot { it.accountLabel == accountLabel }
