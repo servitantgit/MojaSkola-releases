@@ -373,7 +373,7 @@ class AppContainer(
         return activeId to accountCoordinator(id).restoreAndValidateSession()
     }
 
-    /** Restores the target account first; only a usable session becomes the active selection. */
+    /** Restores the target account locally; only a usable saved session becomes active. */
     fun selectLibrusAccount(accountId: String): pl.mojaszkola.app.protocol.SessionRestoreResult {
         require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
             "Unknown Librus account"
