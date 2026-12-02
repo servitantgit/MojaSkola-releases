@@ -168,6 +168,12 @@ The dashboard's **Pull from Librus** action requests profile, class metadata, th
 When a user selects another saved Librus account, the app restores and validates that account's own encrypted session before updating the registry's active account ID. A missing or confirmed-expired session, or an unavailable protocol catalog, leaves the previously active account selected and keeps its authenticated dashboard visible. Session validation unavailable/unknown outcomes remain usable for local/offline continuity, matching startup behavior. The account-switch UI distinguishes missing snapshots, confirmed expiry, and protocol-catalog unavailability. Diagnostic logging records only the restore-result category and never account IDs, credentials, cookies, request URLs, or response bodies. Unit tests cover which restore outcomes permit switching.
 
 
+
+
+### Android Autofill for Librus credentials
+
+The login form exposes the Librus username and password fields through Compose Autofill content types (Username and Password) so the active Android Autofill service, such as Google Password Manager, can recognize and fill the form. After the authentication callback succeeds, the app calls the platform Autofill commit operation while the credential fields are still present, allowing the service to offer saving the credentials. MojaSzkola does not persist plaintext passwords or implement its own password store. Save/fill prompts and biometric confirmation are controlled by the user's configured Autofill provider and device settings; the app cannot force a provider to show a prompt or require fingerprint authentication.
+
 ### Reauthentication for an account without a saved session
 
 The account registry stores only a hashed login reference and display label; an entry does not imply that an encrypted cookie snapshot exists. If account switching finds no restorable session or confirms expiry, the UI opens the credential form for that account while retaining the previously active account. Cancelling returns to the previous account. Reauthenticating with the same login refreshes its existing registry entry without erasing its display label. Session persistence diagnostics report only whether the snapshot is missing, incomplete, or unreadable; they never log snapshot contents or cookie values.
