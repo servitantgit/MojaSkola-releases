@@ -53,19 +53,6 @@ class LibrusSessionPersistence(
         true
     }
 
-    /** Kept for explicit callers and tests; normal updates are change-driven by the jar. */
-    fun persistIfEstablishedSession(gatewayUrl: HttpUrl): Boolean {
-        synchronized(persistenceLock) {
-            this.gatewayUrl = gatewayUrl
-            if (!cookieJar.hasRequiredSessionCookies(gatewayUrl)) return false
-            val snapshot = codec.encode(cookieJar.snapshotCookies())
-            if (snapshot == lastPersistedSnapshot) return false
-            store.save(snapshot)
-            lastPersistedSnapshot = snapshot
-            return true
-        }
-    }
-
     /**
      * Restores a complete session atomically. Invalid, expired, corrupt, or
      * incomplete snapshots are discarded rather than partially installed.
