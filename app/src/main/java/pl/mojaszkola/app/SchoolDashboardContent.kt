@@ -229,7 +229,7 @@ private fun OverviewContent(
                         todayLessons.isEmpty() -> "Твій день починається тут"
                         lessonProgress.scheduledCount == 0 -> "Сьогодні занять немає"
                         lessonProgress.inProgress != null && lessonProgress.upcoming.isNotEmpty() ->
-                            "Зараз урок · попереду ${lessonProgress.upcoming.size}"
+                            "Зараз урок · ще ${lessonProgress.upcoming.size} попереду"
                         lessonProgress.upcoming.isNotEmpty() -> "Попереду ${lessonProgress.upcoming.size} уроків"
                         lessonProgress.inProgress != null -> "Зараз триває урок"
                         lessonProgress.completedCount > 0 -> "Уроки на сьогодні завершено"
