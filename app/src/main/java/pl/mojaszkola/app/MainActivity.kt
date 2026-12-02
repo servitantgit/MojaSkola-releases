@@ -345,11 +345,9 @@ private fun MojaSzkolaApp(
                                                 homework = emptyList()
                                                 homeworkStatus = null
                                                 authenticated = true
-                                                val refreshed = onAccountSnapshot()
-                                                accounts = refreshed.accounts
-                                                activeAccountId = refreshed.activeAccountId
                                                 val refreshedAccountSnapshot = onAccountSnapshot()
                                                 accounts = refreshedAccountSnapshot.accounts
+                                                activeAccountId = refreshedAccountSnapshot.activeAccountId
                                                 if (refreshOnAccountSwitch) {
                                                     val profileAuthorized = loadProfile(onLoadProfile, { profileStatus = it; reportStatus(it) }, { profileLoading = it }) {
                                                         diagnosticMessage = "Librus повернув HTTP 401. Перевірте сесію цього облікового запису."
