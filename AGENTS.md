@@ -9,7 +9,7 @@ Read this file completely before making changes. Then read `docs/ARCHITECTURE.md
 - Do not replace working behavior or perform broad refactors without an explicit reason.
 - Explain the root cause before changing behavior when fixing a defect.
 - Keep Android credentials, session cookies, tokens, and personal school data on the device.
-- The Android app connects directly to the school platform. FSC is only the public source of a declarative protocol catalog; it is not an Android proxy.
+- The Android app connects directly to Librus. Its declarative protocol catalog is bundled in the APK; runtime behavior must not depend on another project or hosted catalog service.
 - Never execute remote code from the protocol catalog. The catalog is data interpreted by a bounded, built-in Kotlin engine.
 - Do not add real credentials, personal records, or identifying school data to source, fixtures, logs, screenshots, or tests.
 - Add focused unit tests for domain and protocol behavior, and instrumentation/UI tests where platform behavior is involved.
