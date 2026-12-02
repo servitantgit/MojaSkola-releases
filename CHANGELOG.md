@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.23] - 2026-12-03
+
+- Add safe synchronization diagnostics distinguishing an existing login-required flag, missing/corrupt/incomplete session snapshots, and confirmed `/Me` authorization failure after token refresh.
+- Include cookie names and remaining TTL only; never expose cookie values, domains, or paths.
+- Track session restore outcomes without changing restore, clear, refresh, or authentication behavior.
+- Bump Android `versionName` to `0.1.23` and `versionCode` to `25`.
+
 ## [0.1.22] - 2026-12-02
 
 - Move the “Мій простір” header above the child/account selector in Settings.
