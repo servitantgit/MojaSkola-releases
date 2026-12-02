@@ -63,6 +63,23 @@ class LibrusAccountRegistryTest {
     }
 
     @Test
+    fun reauthenticatingOneAccountKeepsOtherAccountsAndTheirLoginFlags() {
+        val registry = LibrusAccountRegistry(MemoryStorage())
+        val firstId = registry.add("first", "Student One").activeAccountId!!
+        val secondId = registry.add("second", "Student Two").activeAccountId!!
+        registry.markRequiresLogin(firstId)
+        registry.markRequiresLogin(secondId)
+
+        val result = registry.add("FIRST")
+
+        assertEquals(2, result.accounts.size)
+        assertEquals(firstId, result.activeAccountId)
+        assertEquals("Student One", result.accounts.first { it.accountId == firstId }.displayName)
+        assertEquals(false, result.accounts.first { it.accountId == firstId }.requiresLogin)
+        assertEquals(true, result.accounts.first { it.accountId == secondId }.requiresLogin)
+    }
+
+    @Test
     fun supportsThreeAccountsAndRejectsFourth() {
         val registry = LibrusAccountRegistry(MemoryStorage())
         registry.add("one")
