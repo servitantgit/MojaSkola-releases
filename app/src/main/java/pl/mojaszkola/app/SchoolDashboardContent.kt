@@ -12,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -54,6 +55,8 @@ internal fun SchoolDashboardContent(
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
     autoRefreshHours: Int,
+    refreshOnAccountSwitch: Boolean,
+    onRefreshOnAccountSwitchChange: (Boolean) -> Unit,
     onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
@@ -70,7 +73,8 @@ internal fun SchoolDashboardContent(
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 childName, restoredStatus, restoredLocally, profileLoading, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, autoRefreshHours, onAutoRefreshHoursChange, onRefreshAll
+                dashboardFreshness, refreshingAll, autoRefreshHours, refreshOnAccountSwitch,
+                onRefreshOnAccountSwitchChange, onAutoRefreshHoursChange, onRefreshAll
             )
         }
     }
@@ -118,6 +122,18 @@ private fun AccountSettingsContent(
                 Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(
+                    checked = refreshOnAccountSwitch,
+                    onCheckedChange = onRefreshOnAccountSwitchChange
+                )
+                Text("Оновлювати дані при перемиканні")
+            }
+            Text(
+                "За замовчуванням перемикання показує локальний кеш і не запитує дані в Librus.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             Button(onClick = onRefreshAll, enabled = !refreshingAll) {
                 Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
             }
