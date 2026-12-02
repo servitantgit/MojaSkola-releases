@@ -333,6 +333,7 @@ class AppContainer(
             val runtime = accountRuntime(id)
             LibrusAuthenticationCoordinator(
                 loadCatalog = protocolCatalogRepository::refresh,
+                loadCachedCatalog = protocolCatalogRepository::cached,
                 loginAction = { catalog, login, password ->
                     val endpoints = ProtocolEndpointCatalog.from(catalog)
                     val resolver = ProtocolUrlResolver(catalog, endpoints)
