@@ -306,7 +306,8 @@ private fun MojaSzkolaApp(
                                 loading = true
                                 scope.launch {
                                     try {
-                                        when (onSelectAccount(account.accountId)) {
+                                        val restoreResult = onSelectAccount(account.accountId)
+                                        when (restoreResult) {
                                             SessionRestoreResult.RestoredAndValidated,
                                             SessionRestoreResult.SessionValidationUnavailable,
                                             SessionRestoreResult.SessionValidationUnknown,
@@ -348,8 +349,17 @@ private fun MojaSzkolaApp(
                                                 dashboardFreshness = onDashboardFreshness(weekStart)
                                             }
                                             else -> {
-                                                authenticated = false
-                                                errorMessage = "Не вдалося відновити сесію цього облікового запису."
+                                                // Keep the currently authenticated account and its dashboard intact.
+                                                errorMessage = when (restoreResult) {
+                                                    SessionRestoreResult.NoSavedSession ->
+                                                        "Для цього облікового запису немає збереженої сесії. Поточний обліковий запис не змінено."
+                                                    SessionRestoreResult.SessionExpired ->
+                                                        "Сесія цього облікового запису завершилася. Поточний обліковий запис не змінено."
+                                                    SessionRestoreResult.CatalogUnavailable ->
+                                                        "Не вдалося завантажити каталог Librus для перевірки сесії. Поточний обліковий запис не змінено."
+                                                    else ->
+                                                        "Не вдалося відновити сесію цього облікового запису. Поточний обліковий запис не змінено."
+                                                }
                                             }
                                         }
                                     } finally {
