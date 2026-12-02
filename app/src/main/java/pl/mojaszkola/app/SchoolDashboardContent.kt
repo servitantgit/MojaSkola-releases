@@ -388,26 +388,44 @@ private fun TimetableContent(
     val selectedLessons = days[selectedDay.toString()].orEmpty()
         .sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.start }))
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader("Мій розклад", "Уроки на тиждень, день за днем", "🗓️", "${timetable?.days?.values?.flatten()?.count { !it.cancelled } ?: 0} уроків")
-        SectionHeading("Розклад")
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(enabled = !loading, onClick = {
-                runCatching { monday.minusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
-            }) { Text("‹") }
-            OutlinedButton(enabled = !loading && weekStart != currentWeekStart, onClick = { onWeekChange(currentWeekStart) }) {
-                Text("Поточний")
-            }
-            OutlinedButton(enabled = !loading, onClick = {
-                runCatching { monday.plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
-            }) { Text("›") }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("Розклад", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(
+                "${timetable?.days?.values?.flatten()?.count { !it.cancelled } ?: 0} уроків",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Text(
-            "Тиждень: ${monday.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${monday.plusDays(6).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            OutlinedButton(
+                enabled = !loading,
+                onClick = { runCatching { monday.minusWeeks(1).toString() }.getOrNull()?.let(onWeekChange) }
+            ) { Text("‹") }
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "${monday.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${monday.plusDays(6).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(
+                    onClick = { onWeekChange(currentWeekStart) },
+                    enabled = !loading && weekStart != currentWeekStart
+                ) { Text("Поточний тиждень", style = MaterialTheme.typography.labelSmall) }
+            }
+            OutlinedButton(
+                enabled = !loading,
+                onClick = { runCatching { monday.plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange) }
+            ) { Text("›") }
+        }
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
 
