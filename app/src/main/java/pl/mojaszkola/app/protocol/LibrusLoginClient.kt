@@ -13,7 +13,7 @@ class LibrusSessionNotEstablishedException(
 ) : Exception("Librus did not establish a complete session")
 
 /**
- * Executes the complete Synergia OAuth flow documented by FSC:
+ * Executes the observed Synergia OAuth flow:
  * portal warm-up, credential POST, optional goTo, 2FA completion and optional grant.
  * Credentials are never persisted by this class.
  */
@@ -74,7 +74,7 @@ class LibrusLoginClient(
             throw LibrusSessionNotEstablishedException(twoFactorResponse.statusCode)
         }
 
-        // FSC treats Grant as optional because not every deployment requires it.
+        // Grant is optional because not every deployment requires it.
         runCatching {
             transport.execute(requestFactory.createGrantRequest())
         }
