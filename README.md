@@ -21,8 +21,8 @@ With JDK 17 installed, run:
 ## Privacy and architecture
 
 - The Android app communicates directly with Librus.
-- FSC provides only a public, versioned, declarative protocol catalog.
+- The versioned, declarative Librus protocol catalog is bundled with the APK and validated by the built-in Kotlin engine.
 - Credentials, session cookies, tokens, and personal school data stay on the device.
-- The remote catalog is data, never executable code.
+- No separate catalog service or runtime catalog download is required.
 
 See [the architecture document](docs/ARCHITECTURE.md) and [protocol client notes](docs/PROTOCOL_CLIENT.md).

@@ -47,7 +47,7 @@ sealed interface LibrusTimetableResult {
 
 /**
  * Loads and normalizes one week from GET /Timetables?weekStart=YYYY-MM-DD.
- * The normalization follows FSC's existing Librus payload handling: period
+ * Normalize Librus payloads: period
  * arrays are flattened and Subject/Teacher/Classroom references are resolved
  * through the response's Resources directory.
  */
@@ -266,7 +266,7 @@ class LibrusTimetableRepository(
                 (lesson?.get(it) as? JsonPrimitive)?.content?.toIntOrNull()
             }
     }
-    /** Loads the same global directories as FSC; missing optional endpoints remain non-fatal. */
+    /** Loads global Librus directories; missing optional endpoints remain non-fatal. */
     private fun loadDirectoryMaps(): ResourceMaps = ResourceMaps(
         subjects = loadDirectory("subjects", "Subjects", "Subject", "Items", nameKeys = arrayOf("Name", "name", "Short")),
         users = loadDirectory("users", "Users", "User", "Items", nameKeys = arrayOf("FirstName", "LastName", "Name", "name")),
@@ -494,7 +494,7 @@ class LibrusTimetableRepository(
                 val users = index(resources["Users"] ?: resources["users"] ?: resources["Teachers"], "FirstName", "LastName", "Name", "name").toMutableMap()
                 val classrooms = index(resources["Classrooms"] ?: resources["classrooms"], "Name", "name", "Symbol", "symbol", "Number").toMutableMap()
 
-                // FSC fallback: some Librus payloads put typed resources in otherwise
+                // Fallback: some Librus payloads put typed resources in otherwise
                 // unrelated buckets and identify them through the resource Url.
                 resources.forEach { (bucketName, bucket) ->
                     val items = when (bucket) {
