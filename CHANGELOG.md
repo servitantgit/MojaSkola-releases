@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Replace the continuous weekly timetable list with Monday–Friday day tabs, defaulting to the current weekday; keep previous/next/current-week navigation and show one selected day's lessons at a time.
+
 - Show the active replacement lesson (subject, teacher, and classroom) directly in the timetable; open the lesson to view the original and replacement details without duplicating them in every row.
 
 - Persist account-scoped Librus session-cookie rotations after each HTTP response so the encrypted snapshot does not remain stuck on the login-time cookies.
