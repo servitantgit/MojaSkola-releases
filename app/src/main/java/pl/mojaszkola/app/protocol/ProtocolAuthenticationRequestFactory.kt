@@ -7,7 +7,7 @@ import okhttp3.Request
  * Builds the explicitly modeled Librus Synergia OAuth sequence.
  *
  * The portal warm-up, credential POST, 2FA completion and optional grant
- * request mirror the working FSC/librus-apix flow. This factory performs no I/O.
+ * request implement the observed Librus login flow. This factory performs no I/O.
  */
 class ProtocolAuthenticationRequestFactory(
     private val endpoints: ProtocolEndpointCatalog,
