@@ -1,0 +1,217 @@
+{
+  "catalogFormatVersion": "1.0",
+  "protocolId": "librus-synergia",
+  "protocolVersion": "1.0.0",
+  "minimumEngineVersion": "1.0.0",
+  "baseUrls": {
+    "api": "https://api.librus.pl",
+    "synergia": "https://synergia.librus.pl",
+    "gateway": "https://synergia.librus.pl/gateway/api/2.0"
+  },
+  "security": {
+    "httpsOnly": true
+  },
+  "endpoints": [
+    {
+      "id": "api-root",
+      "method": "GET",
+      "url": "https://api.librus.pl/"
+    },
+    {
+      "id": "portal-family",
+      "method": "GET",
+      "url": "https://synergia.librus.pl/loguj/portalRodzina",
+      "query": {
+        "v": "unix-seconds"
+      }
+    },
+    {
+      "id": "oauth-login",
+      "method": "POST",
+      "url": "https://api.librus.pl/OAuth/Authorization?client_id=46"
+    },
+    {
+      "id": "oauth-2fa",
+      "method": "GET",
+      "url": "https://api.librus.pl/OAuth/Authorization/2FA?client_id=46"
+    },
+    {
+      "id": "oauth-grant",
+      "method": "GET",
+      "url": "https://api.librus.pl/OAuth/Authorization/Grant?client_id=46"
+    },
+    {
+      "id": "token-info",
+      "method": "GET",
+      "url": "https://synergia.librus.pl/gateway/api/2.0/Auth/TokenInfo/"
+    },
+    {
+      "id": "subjects",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Subjects"
+    },
+    {
+      "id": "users",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Users"
+    },
+    {
+      "id": "classrooms",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Classrooms"
+    },
+    {
+      "id": "subject-by-id",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Subjects/{id}"
+    },
+    {
+      "id": "user-by-id",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Users/{id}"
+    },
+    {
+      "id": "timetables",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Timetables",
+      "query": {
+        "weekStart": "YYYY-MM-DD"
+      }
+    },
+    {
+      "id": "substitutions",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Substitutions",
+      "query": {
+        "weekStart": "YYYY-MM-DD",
+        "optional": true
+      }
+    },
+    {
+      "id": "substitutions-calendar-fallback",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Calendars/Substitutions"
+    },
+    {
+      "id": "homework-assignments",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/HomeWorkAssignments"
+    },
+    {
+      "id": "homeworks-agenda",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/HomeWorks"
+    },
+    {
+      "id": "homeworks-categories",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/HomeWorks/Categories"
+    },
+    {
+      "id": "units",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Units"
+    },
+    {
+      "id": "grades-standard",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/Grades",
+      "pagination": {
+        "nextLink": "Pages.Next",
+        "maxPages": 100,
+        "sameOrigin": true,
+        "samePath": true,
+        "httpsOnly": true,
+        "detectLoops": true
+      }
+    },
+    {
+      "id": "grades-point",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/PointGrades"
+    },
+    {
+      "id": "grades-point-categories",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/PointGrades/Categories"
+    },
+    {
+      "id": "grades-point-comments",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/PointGrades/Comments"
+    },
+    {
+      "id": "grades-descriptive",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/DescriptiveGrades"
+    },
+    {
+      "id": "grades-descriptive-skills",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/DescriptiveGrades/Skills"
+    },
+    {
+      "id": "grades-descriptive-comments",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/DescriptiveGrades/Comments"
+    },
+    {
+      "id": "grades-text",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/BaseTextGrades"
+    },
+    {
+      "id": "grades-text-categories",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/TextGrades/Categories"
+    },
+    {
+      "id": "grades-behaviour",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/BehaviourGrades/Points"
+    },
+    {
+      "id": "grades-behaviour-types",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/BehaviourGrades/Types"
+    },
+    {
+      "id": "grades-behaviour-comments",
+      "method": "GET",
+      "baseUrlId": "gateway",
+      "path": "/BehaviourGrades/Points/Comments"
+    }
+  ],
+  "compatibility": {
+    "engineApiLevel": 1,
+    "minimumEngineVersion": "1.0.0",
+    "unknownOptionalFields": "ignore",
+    "unknownResponseShape": "mark-source-unavailable-and-preserve-last-known-good-data",
+    "incompatibleChanges": "require-engine-update",
+    "catalogExecutable": false,
+    "arbitraryRemoteCode": false
+  }
+}
