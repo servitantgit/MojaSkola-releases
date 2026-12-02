@@ -226,10 +226,12 @@ private fun TimetableContent(
         runCatching { LocalDate.parse(weekStart) }.getOrElse { LocalDate.now().with(DayOfWeek.MONDAY) }
     }
     val today = LocalDate.now()
-    val defaultDay = today.takeIf { !it.isBefore(monday) && !it.isAfter(monday.plusDays(4)) } ?: monday
-    var selectedDay by remember(weekStart) { mutableStateOf(defaultDay) }
-    val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ")
-    val weekdayDates = (0L..4L).map(monday::plusDays)
+    val defaultExpandedDay = today.takeIf {
+        !it.isBefore(monday) && !it.isAfter(monday.plusDays(6))
+    } ?: monday
+    var expandedDay by remember(weekStart) { mutableStateOf(defaultExpandedDay) }
+    val dayLabels = listOf("ПН", "ВТ", "СР", "ЧТ", "ПТ", "СБ", "НД")
+    val weekDates = (0L..6L).map(monday::plusDays)
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         SectionHeading("Розклад")
@@ -244,64 +246,100 @@ private fun TimetableContent(
                 runCatching { monday.plusWeeks(1).toString() }.getOrNull()?.let(onWeekChange)
             }) { Text("›") }
         }
-        Text("Тиждень від $weekStart", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            weekdayDates.forEachIndexed { index, date ->
-                FilterChip(
-                    selected = selectedDay == date,
-                    onClick = { selectedDay = date },
-                    enabled = !loading,
-                    label = { Text("${dayLabels[index]} ${date.format(DateTimeFormatter.ofPattern("dd.MM"))}") }
-                )
-            }
-        }
+        Text(
+            "Тиждень: ${monday.format(DateTimeFormatter.ofPattern("dd.MM"))} – ${monday.plusDays(6).format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
         if (loading) Text("Завантаження розкладу…", color = MaterialTheme.colorScheme.onSurfaceVariant)
         status?.takeIf { it.isNotBlank() }?.let { EmptyState(it) }
 
         val days = timetable?.days.orEmpty()
-        val lessons = days[selectedDay.toString()].orEmpty()
         if (!loading && days.isEmpty() && status.isNullOrBlank()) {
-            EmptyState("На цей тиждень уроків не знайдено.")
+            EmptyState("На цей тиждень занять не знайдено.")
         } else {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(formatDay(selectedDay.toString()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    if (lessons.isEmpty()) Text("Уроків немає", style = MaterialTheme.typography.bodySmall)
-                    lessons.sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.start })).forEachIndexed { index, lesson ->
-                        if (index > 0) HorizontalDivider()
+            weekDates.forEachIndexed { index, date ->
+                val dateKey = date.toString()
+                val lessons = days[dateKey].orEmpty()
+                    .sortedWith(compareBy({ it.number ?: Int.MAX_VALUE }, { it.start }))
+                val expanded = expandedDay == date
+                Card(Modifier.fillMaxWidth().clickable(enabled = !loading) {
+                    expandedDay = if (expanded) null else date
+                }) {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(
-                            Modifier.fillMaxWidth().clickable(enabled = lesson.substitution) {
-                                selectedSubstitution = lesson
-                            }.padding(vertical = if (lesson.substitution) 4.dp else 0.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(Modifier.weight(0.27f)) {
-                                Text(lesson.number?.toString() ?: "—", fontWeight = FontWeight.Bold)
-                                val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
-                                if (time.isNotBlank()) Text(time, style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    "${dayLabels[index]} · ${date.format(DateTimeFormatter.ofPattern("dd.MM"))}",
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                                Text(
+                                    if (lessons.isEmpty()) "Занять поки немає" else "Занять: ${lessons.size}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             }
-                            Column(Modifier.weight(0.73f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(lesson.subject, fontWeight = FontWeight.Medium)
-                                val details = listOf(lesson.room.takeIf { it.isNotBlank() }?.let { "Каб. $it" }, lesson.teacher)
-                                    .filterNotNull().joinToString(" · ")
-                                if (details.isNotBlank()) Text(details, style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (lesson.cancelled) {
-                                    Text("Скасовано", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelMedium)
+                            Text(if (expanded) "⌃" else "⌄", style = MaterialTheme.typography.titleLarge)
+                        }
+                        if (expanded) {
+                            HorizontalDivider()
+                            if (lessons.isEmpty()) {
+                                Text(
+                                    "Немає уроків або запланованих занять",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            lessons.forEachIndexed { lessonIndex, lesson ->
+                                if (lessonIndex > 0) HorizontalDivider()
+                                Row(
+                                    Modifier.fillMaxWidth().clickable(enabled = lesson.substitution) {
+                                        selectedSubstitution = lesson
+                                    }.padding(vertical = if (lesson.substitution) 4.dp else 0.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(Modifier.weight(0.27f)) {
+                                        Text(lesson.number?.toString() ?: "—", fontWeight = FontWeight.Bold)
+                                        val time = listOf(lesson.start, lesson.end).filter { it.isNotBlank() }.joinToString("–")
+                                        if (time.isNotBlank()) Text(
+                                            time,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Column(Modifier.weight(0.73f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Text(lesson.subject, fontWeight = FontWeight.Medium)
+                                        val details = listOf(
+                                            lesson.room.takeIf { it.isNotBlank() }?.let { "Каб. $it" },
+                                            lesson.teacher
+                                        ).filterNotNull().joinToString(" · ")
+                                        if (details.isNotBlank()) Text(
+                                            details,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (lesson.cancelled) Text(
+                                            "Скасовано",
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.labelMedium
+                                        )
+                                        if (lesson.substitution) Text(
+                                            "Заміна · натисніть для деталей",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.tertiary,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let {
+                                            Text(it, style = MaterialTheme.typography.bodySmall)
+                                        }
+                                    }
                                 }
-                                if (lesson.substitution) {
-                                    Text(
-                                        "Заміна · натисніть для деталей",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                lesson.substitutionNote?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                             }
                         }
                     }
