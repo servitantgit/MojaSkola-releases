@@ -20,6 +20,9 @@
 
 ## [Unreleased]
 
+- Remove the automatic Librus refresh interval control from Settings and disable periodic background synchronization until reliable long-lived Librus sessions are supported.
+- Cancel previously scheduled periodic Librus refresh work on application startup so older settings cannot continue triggering background requests.
+
 - After manual sync, prompt sequentially for each Librus account requiring reauthentication; verify the entered login belongs to the selected child, sync each successful login once, and allow skipping to the next account without removing cached data.
 - Preserve other registered accounts and their login state when reauthenticating one account.
 

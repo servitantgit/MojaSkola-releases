@@ -131,9 +131,6 @@ class MainActivity : ComponentActivity() {
                 onRemoveAccount = { accountId ->
                     withContext(Dispatchers.IO) {
                         container.removeLibrusAccount(accountId)
-                        if (container.librusAccountRegistry.snapshot().accounts.isEmpty()) {
-                            LibrusAutoRefreshScheduler.cancel(applicationContext)
-                        }
                     }
                 },
                 onAccountSnapshot = {
@@ -153,22 +150,13 @@ class MainActivity : ComponentActivity() {
                 onDashboardFreshness = { weekStart ->
                     withContext(Dispatchers.IO) {
                         val activeId = container.librusAccountRegistry.snapshot().activeAccountId
-                        LibrusAutoRefreshScheduler.schedule(applicationContext)
                         container.dashboardFreshness(activeId, weekStart)
-                    }
-                },
-                initialAutoRefreshHours = LibrusAutoRefreshScheduler.intervalHours(applicationContext),
-                onSetAutoRefreshHours = { hours ->
-                    withContext(Dispatchers.IO) {
-                        LibrusAutoRefreshScheduler.setIntervalHours(applicationContext, hours)
                     }
                 },
                 onLogin = { login, password, expectedAccountId ->
                     withContext(Dispatchers.IO) {
                         val currentWeek = LocalDate.now().with(DayOfWeek.MONDAY).toString()
-                        container.loginLibrusAccount(login, password, currentWeek, expectedAccountId).also {
-                            LibrusAutoRefreshScheduler.schedule(applicationContext)
-                        }
+                        container.loginLibrusAccount(login, password, currentWeek, expectedAccountId)
                     }
                 },
                 onCheckAppUpdate = { appUpdateManager.checkForUpdate(BuildConfig.VERSION_NAME) },
@@ -194,8 +182,6 @@ private fun MojaSzkolaApp(
     onRefreshAllAccounts: suspend (String) -> LibrusSyncSummary,
     onSelectAccount: suspend (String) -> SessionRestoreResult,
     onDashboardFreshness: suspend (String) -> Map<String, Long?>,
-    initialAutoRefreshHours: Int,
-    onSetAutoRefreshHours: suspend (Int) -> Unit,
     onLogin: suspend (String, String, String?) -> Unit,
     onCheckAppUpdate: suspend () -> AppUpdateCheckResult,
     onStartAppUpdateDownload: suspend (AppUpdateRelease) -> AppUpdateDownloadState,
@@ -244,7 +230,6 @@ private fun MojaSzkolaApp(
     var timetableStatus by remember { mutableStateOf<String?>(null) }
     var dashboardFreshness by remember { mutableStateOf<Map<String, Long?>>(emptyMap()) }
     var refreshingAll by remember { mutableStateOf(false) }
-    var autoRefreshHours by remember { mutableIntStateOf(initialAutoRefreshHours) }
     var appUpdateCheckResult by remember { mutableStateOf<AppUpdateCheckResult?>(null) }
     var appUpdateDownloadState by remember { mutableStateOf<AppUpdateDownloadState?>(null) }
     var appUpdateChecking by remember { mutableStateOf(false) }
@@ -480,11 +465,6 @@ private fun MojaSzkolaApp(
                         classStatus = classStatus,
                         dashboardFreshness = dashboardFreshness,
                         refreshingAll = refreshingAll,
-                        autoRefreshHours = autoRefreshHours,
-                        onAutoRefreshHoursChange = { hours ->
-                            autoRefreshHours = hours
-                            scope.launch { onSetAutoRefreshHours(hours) }
-                        },
                         onRefreshAll = {
                             if (!refreshingAll) scope.launch {
                                 refreshingAll = true

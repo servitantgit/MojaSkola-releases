@@ -9,5 +9,8 @@ class MojaSzkolaApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         appContainer = AppContainer(applicationContext)
+        // Remove periodic jobs created by older app versions. Background Librus
+        // synchronization stays disabled until long-lived sessions are supported.
+        LibrusAutoRefreshScheduler.cancel(applicationContext)
     }
 }

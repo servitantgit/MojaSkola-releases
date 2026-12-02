@@ -63,8 +63,6 @@ internal fun SchoolDashboardContent(
     profileStatus: String?, classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
-    autoRefreshHours: Int,
-    onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit,
     onWeekChange: (String) -> Unit,
     selectedTab: Int,
@@ -82,8 +80,7 @@ internal fun SchoolDashboardContent(
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
                 childName, restoredStatus, restoredLocally, profileStatus, classStatus,
-                dashboardFreshness, refreshingAll, autoRefreshHours,
-                onAutoRefreshHoursChange, onRefreshAll, darkTheme, onDarkThemeChange
+                dashboardFreshness, refreshingAll, onRefreshAll, darkTheme, onDarkThemeChange
             )
         }
     }
@@ -98,19 +95,10 @@ private fun AccountSettingsContent(
     classStatus: String?,
     dashboardFreshness: Map<String, Long?>,
     refreshingAll: Boolean,
-    autoRefreshHours: Int,
-    onAutoRefreshHoursChange: (Int) -> Unit,
     onRefreshAll: () -> Unit,
     darkTheme: Boolean,
     onDarkThemeChange: (Boolean) -> Unit
 ) {
-    var autoRefreshMenuExpanded by remember { mutableStateOf(false) }
-    val autoRefreshLabel = when (autoRefreshHours) {
-        6 -> "кожні 6 год"
-        12 -> "кожні 12 год"
-        24 -> "раз на добу"
-        else -> "вимкнено"
-    }
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
         Card(Modifier.fillMaxWidth()) {
@@ -149,18 +137,6 @@ private fun AccountSettingsContent(
                 ) {
                     Text(if (darkTheme) "☀️ Увімкнути світлу тему" else "🌙 Увімкнути темну тему")
                 }
-            }
-            TextButton(onClick = { autoRefreshMenuExpanded = true }) {
-                Text("Автооновлення: $autoRefreshLabel")
-            }
-            DropdownMenu(expanded = autoRefreshMenuExpanded, onDismissRequest = { autoRefreshMenuExpanded = false }) {
-                listOf(0 to "Вимкнено", 6 to "Кожні 6 годин", 12 to "Кожні 12 годин", 24 to "Раз на добу")
-                    .forEach { (hours, label) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = {
-                            autoRefreshMenuExpanded = false
-                            onAutoRefreshHoursChange(hours)
-                        })
-                    }
             }
         }
         }
