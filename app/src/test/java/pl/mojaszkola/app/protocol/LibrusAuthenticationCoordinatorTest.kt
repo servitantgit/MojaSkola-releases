@@ -80,18 +80,24 @@ class LibrusAuthenticationCoordinatorTest {
         sessionPersistence.persistEstablishedSession(gateway)
         jar.clear()
         var serverValidationCalled = false
+        var networkCatalogLoadCalled = false
         val coordinator = LibrusAuthenticationCoordinator(
-            loadCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") },
+            loadCatalog = {
+                networkCatalogLoadCalled = true
+                error("account switching must not refresh the protocol catalog")
+            },
             loginAction = { _, _, _ -> error("login must not run during restore") },
             sessionPersistence = sessionPersistence,
             validateSession = {
                 serverValidationCalled = true
                 error("account switching must not contact the Librus validation endpoint")
-            }
+            },
+            loadCachedCatalog = { CatalogLoadResult.Cached(catalog, "offline cache") }
         )
 
         assertEquals(SessionRestoreResult.RestoredLocally, coordinator.restoreSession())
         assertFalse(serverValidationCalled)
+        assertFalse(networkCatalogLoadCalled)
         assertTrue(jar.hasRequiredSessionCookies(gateway))
     }
 
