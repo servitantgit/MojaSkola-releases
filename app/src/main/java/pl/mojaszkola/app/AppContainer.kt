@@ -54,6 +54,14 @@ import pl.mojaszkola.app.session.LibrusCookieSnapshotCodec
 import pl.mojaszkola.app.session.LibrusSessionPersistence
 import pl.mojaszkola.app.session.SharedPreferencesEncryptedValueStorage
 
+data class CachedLibrusDashboard(
+    val profile: LibrusProfile?,
+    val classMetadata: LibrusClassMetadata?,
+    val timetable: LibrusTimetableWeek?,
+    val grades: List<pl.mojaszkola.app.protocol.LibrusGrade>?,
+    val homework: List<pl.mojaszkola.app.protocol.LibrusHomework?>
+)
+
 /** Application-scoped dependencies. Network operations run on a background dispatcher. */
 class AppContainer(
     filesDirectory: File,
@@ -370,7 +378,9 @@ class AppContainer(
         require(librusAccountRegistry.snapshot().accounts.any { it.accountId == accountId }) {
             "Unknown Librus account"
         }
-        val result = accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreAndValidateSession()
+        // Switching accounts restores only that account's local encrypted cookies.
+        // Librus server validation is deferred until the user explicitly refreshes data.
+        val result = accountCoordinator(LibrusAccountId.fromValue(accountId)).restoreSession()
         if (result.isUsableForAccountSwitch()) {
             librusAccountRegistry.select(accountId)
         } else {
@@ -404,6 +414,23 @@ class AppContainer(
         }
         val endpoints = ProtocolEndpointCatalog.from(catalog)
         return catalog to ProtocolRequestFactory(endpoints, ProtocolUrlResolver(catalog, endpoints))
+    }
+
+    /** Reads only the selected account's encrypted local module cache. Makes no network requests. */
+    fun loadCachedLibrusDashboard(accountId: String, weekStart: String): CachedLibrusDashboard {
+        val cache = accountScopedModuleCache(LibrusAccountId.fromValue(accountId))
+        fun <T> read(module: String, key: String, decode: (String) -> T): T? =
+            cache.read(module, key)?.let { payload ->
+                runCatching { decode(payload) }.getOrElse { cache.delete(module, key); null }
+            }
+        val gradesSnapshot = read("grades", "current") { Json.decodeFromString<LibrusGradesCacheSnapshot>(it) }
+        return CachedLibrusDashboard(
+            profile = read("profile", "current") { Json.decodeFromString<LibrusProfile>(it) },
+            classMetadata = read("class", "current") { Json.decodeFromString<LibrusClassMetadata>(it) },
+            timetable = read("timetable", weekStart) { Json.decodeFromString<LibrusTimetableWeek>(it) },
+            grades = gradesSnapshot?.grades,
+            homework = read("homework", "current") { Json.decodeFromString<List<pl.mojaszkola.app.protocol.LibrusHomework>>(it) }
+        )
     }
 
     fun loadLibrusProfile(accountId: String): LibrusProfileResult {
