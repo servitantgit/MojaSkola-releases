@@ -223,3 +223,8 @@ The stable code catalog is: `001` empty response, `002` confirmed expired sessio
 
 
 Cached fallback is explicitly marked on typed module success results via `fromCache`. Manual sync therefore reports code `006` even when an old cache lets the UI keep showing usable data; it does not mistake cached fallback for a fresh Librus response. The exact underlying HTTP/network cause remains unspecified until the transport preserves it.
+
+
+## Grade color classification
+
+Only point grades carry a percentage for color classification. The percentage is calculated from Librus `PointGrades.GradeValue` divided by the matching `PointGrades/Categories.ValueTo`; a plain numeric-looking display value is not assumed to be a percentage. Ordinary 1–6, symbolic, descriptive, free-text, and behaviour grades remain neutral unless Librus provides a verified point percentage. The color bands are 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green.

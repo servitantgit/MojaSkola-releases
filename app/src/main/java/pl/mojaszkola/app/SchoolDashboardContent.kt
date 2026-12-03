@@ -310,7 +310,7 @@ private fun OverviewContent(
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 Row(Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
+                    val (gradeBackground, gradeForeground) = gradeColors(grade)
                     Box(Modifier.size(42.dp).background(gradeBackground, RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center) {
                         Text(grade.value.ifBlank { "—" }, color = gradeForeground,
@@ -541,7 +541,7 @@ private fun TimetableContent(
     }
 }
 @Composable
-private fun gradeColors(value: String): Pair<Color, Color> = when (gradePercentage(value)) {
+private fun gradeColors(grade: LibrusGrade): Pair<Color, Color> = when (gradePercentage(grade)) {
     in 0..20 -> Color(0xFFFFE1E1) to Color(0xFFB3261E)
     in 21..40 -> Color(0xFFFFE8D6) to Color(0xFF9A4D00)
     in 41..60 -> Color(0xFFFFF4C2) to Color(0xFF775B00)
@@ -623,7 +623,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 sortGradesOldestFirst(items).forEach { grade ->
-                                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
+                                    val (gradeBackground, gradeForeground) = gradeColors(grade)
                                     Box(
                                         Modifier.width(48.dp)
                                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
@@ -655,7 +655,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(grade.subject.ifBlank { "Оцінка" }, modifier = Modifier.weight(1f))
-                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
+                    val (gradeBackground, gradeForeground) = gradeColors(grade)
                     Box(
                         Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center

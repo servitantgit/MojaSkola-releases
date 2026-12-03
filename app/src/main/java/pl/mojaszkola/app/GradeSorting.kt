@@ -3,6 +3,7 @@ package pl.mojaszkola.app
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
 import pl.mojaszkola.app.protocol.LibrusGrade
 
 /**
@@ -40,11 +41,8 @@ internal fun sortGradesOldestFirst(grades: List<LibrusGrade>): List<LibrusGrade>
     )
 
 /**
- * Returns an integer percentage only for plain numeric grades in the 0–100 range.
- * Symbolic and descriptive Librus grades intentionally remain unclassified.
+ * Returns the rounded percentage supplied by Librus point-grade metadata.
+ * Ordinary, descriptive and symbolic grades have no percentage and stay neutral.
  */
-internal fun gradePercentage(value: String): Int? {
-    val normalized = value.trim().removeSuffix("%").trim()
-    if (!normalized.matches(Regex("\\d{1,3}"))) return null
-    return normalized.toIntOrNull()?.takeIf { it in 0..100 }
-}
+internal fun gradePercentage(grade: LibrusGrade): Int? =
+    grade.percentage?.roundToInt()?.takeIf { it in 0..100 }

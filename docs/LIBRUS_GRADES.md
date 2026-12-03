@@ -10,7 +10,7 @@ The Android grades repository loads the standard `GET /Grades` collection and th
 - **Free text**: `grades-text` -> `/BaseTextGrades`. Records explicitly hidden from the grades view are excluded.
 - **Behaviour**: `grades-behaviour` -> `/BehaviourGrades/Points`. Kept under the separate subject label `Zachowanie`; symbolic labels are resolved from `BehaviourGrades/Types`.
 
-Related catalog-declared endpoints are used to resolve point categories and comments, descriptive skills and comments, text categories, and behaviour types and comments. Grade values remain strings, preserving symbols and text rather than coercing them to numbers.
+Related catalog-declared endpoints are used to resolve point categories and comments, descriptive skills and comments, text categories, and behaviour types and comments. Grade values remain strings, preserving symbols and text rather than coercing them to numbers. Point-grade percentages are calculated only from the documented numeric `GradeValue` (earned points) and the matching category maximum `ValueTo`; ordinary, descriptive, free-text, and behaviour grades do not receive an inferred percentage.
 
 ## Failure handling
 
@@ -25,7 +25,7 @@ Related catalog-declared endpoints are used to resolve point categories and comm
 
 ## Verification limits
 
-Unit tests use synthetic response fixtures. They verify source gating, category/comment resolution, symbolic values, and behaviour labels. This does not yet prove that every optional collection is enabled or accessible for every real Librus account. Homework assignments and real-account end-to-end verification remain separate work.
+Unit tests use synthetic response fixtures. They verify source gating, category/comment resolution, symbolic values, and behaviour labels. They also verify point-grade percentage calculation from `GradeValue / ValueTo`. This does not yet prove that every optional collection is enabled or accessible for every real Librus account. Homework assignments and real-account end-to-end verification remain separate work.
 
 
 ## Date semantics

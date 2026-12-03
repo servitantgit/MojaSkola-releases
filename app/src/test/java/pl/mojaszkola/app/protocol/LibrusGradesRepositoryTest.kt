@@ -212,6 +212,36 @@ class LibrusGradesRepositoryTest {
         assertTrue(requested.contains("/DescriptiveGrades"))
     }
 
+    @Test fun calculatesPointGradePercentageFromGradeValueAndCategoryMaximum() {
+        val result = repository { request ->
+            val path = request.url.encodedPath.removePrefix("/gateway/api/2.0")
+            val body = when (path) {
+                "/Grades" -> """{"Grades":[]}"""
+                "/Units" -> """{"Units":[{"GradesSettings":{"PointGradesEnabled":true}}]}"""
+                "/PointGrades" -> """{"Grades":[
+                    {"Id":301,"Grade":"9,5","GradeValue":"9.5","Category":{"Id":4},"SubjectName":"Math"},
+                    {"Id":302,"Grade":"8","GradeValue":8,"Category":{"Id":4},"SubjectName":"Math"},
+                    {"Id":303,"Grade":"5","GradeValue":5,"Category":{"Id":5},"SubjectName":"Math"},
+                    {"Id":304,"Grade":"11","GradeValue":11,"Category":{"Id":4},"SubjectName":"Math"}
+                ]}"""
+                "/PointGrades/Categories" -> """{"Categories":[
+                    {"Id":4,"Name":"Test","ValueFrom":0,"ValueTo":10},
+                    {"Id":5,"Name":"No maximum","ValueFrom":0}
+                ]}"""
+                "/PointGrades/Comments" -> """{"Comments":[]}"""
+                "/BaseTextGrades", "/BehaviourGrades/Points" -> """{"Grades":[]}"""
+                else -> throw AssertionError("Unexpected endpoint: $path")
+            }
+            LibrusAuthenticationHttpResponse(200, body, "application/json", null, request.url)
+        }.load() as LibrusGradesResult.Success
+
+        val byId = result.grades.associateBy { it.id }
+        assertEquals(95.0, byId.getValue("librus-point-301").percentage!!, 0.001)
+        assertEquals(80.0, byId.getValue("librus-point-302").percentage!!, 0.001)
+        assertEquals(null, byId.getValue("librus-point-303").percentage)
+        assertEquals(null, byId.getValue("librus-point-304").percentage)
+    }
+
     @Test fun doesNotRequestDisabledPointOrDescriptiveGradeSources() {
         val requested = mutableListOf<String>()
         val result = repository { request ->

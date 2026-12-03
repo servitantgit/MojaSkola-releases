@@ -16,7 +16,8 @@ data class LibrusGrade(
     val id: String, val value: String, val subject: String, val category: String,
     val date: String, val semester: String, val teacher: String, val comment: String,
     val sourceType: String = "standard",
-    val addedDate: String = ""
+    val addedDate: String = "",
+    val percentage: Double? = null
 )
 
 @Serializable
@@ -191,8 +192,11 @@ class LibrusGradesRepository(
         val subjects = directorySubjects.toMutableMap()
         collectSubjects((root as? JsonObject)?.get("Resources") as? JsonObject, subjects)
 
+        val pointCategories = if (sourceType == "point" && collection.isNotEmpty()) {
+            loadPointGradeCategories()
+        } else emptyMap()
         val categoryNames = if (collection.isEmpty()) emptyMap() else when (sourceType) {
-            "point" -> loadLookup("grades-point-categories", "Categories", "Name")
+            "point" -> pointCategories.mapValues { it.value.name }
             "descriptive" -> loadLookup("grades-descriptive-skills", "Skills", "Name")
             "text" -> loadLookup("grades-text-categories", "Categories", "Name")
             "behaviour" -> loadLookup("grades-behaviour-types", "Types", "Shortcut", "ShortName", "Symbol", "Name")
@@ -206,7 +210,10 @@ class LibrusGradesRepository(
         }
         val parsed = collection.mapNotNull { raw ->
             val item = raw as? JsonObject ?: return@mapNotNull null
-            parseAdditionalGrade(item, sourceType, subjects, categoryNames, commentNames)
+            parseAdditionalGrade(
+                item, sourceType, subjects, categoryNames, commentNames,
+                pointCategories.mapValues { it.value.maxPoints }
+            )
         }
         return AdditionalSourceResult(parsed)
     }
@@ -245,6 +252,27 @@ class LibrusGradesRepository(
         }
     }
 
+    private data class PointGradeCategoryInfo(val name: String, val maxPoints: Double?)
+
+    private fun loadPointGradeCategories(): Map<String, PointGradeCategoryInfo> {
+        val response = executeEndpoint("grades-point-categories") ?: return emptyMap()
+        if (response.statusCode !in 200..299 ||
+            response.contentType?.substringBefore(';')?.trim()?.equals("application/json", true) != true) {
+            return emptyMap()
+        }
+        val root = response.body?.let { runCatching { Json.parseToJsonElement(it) }.getOrNull() }
+            ?: return emptyMap()
+        val values = extractNamedCollection(root, listOf("Categories")) ?: return emptyMap()
+        return values.mapNotNull { element ->
+            val item = element as? JsonObject ?: return@mapNotNull null
+            val id = item.string("Id") ?: return@mapNotNull null
+            id to PointGradeCategoryInfo(
+                name = item.string("Name").orEmpty(),
+                maxPoints = item.number("ValueTo")
+            )
+        }.toMap()
+    }
+
     private fun loadLookup(
         endpointId: String,
         collectionName: String,
@@ -272,7 +300,8 @@ class LibrusGradesRepository(
         sourceType: String,
         subjects: Map<String, String>,
         categories: Map<String, String>,
-        comments: Map<String, String>
+        comments: Map<String, String>,
+        pointCategoryMaxPoints: Map<String, Double?>
     ): LibrusGrade? {
         if (sourceType == "text" && item["ShowInGradesView"] == JsonPrimitive(false)) return null
         val categoryRef = item["Category"] as? JsonObject
@@ -344,8 +373,11 @@ class LibrusGradesRepository(
             ?: "librus-$sourceType-" + java.net.URLEncoder.encode(
                 listOf(subject, date, rawValue, category).joinToString("|"), Charsets.UTF_8.name()
             )
-        return LibrusGrade(id, rawValue, subject, category, date,
-            item.string("Semester") ?: item.string("Term").orEmpty(), teacher, comment, sourceType, addedDate)
+        return LibrusGrade(
+            id, rawValue, subject, category, date,
+            item.string("Semester") ?: item.string("Term").orEmpty(),
+            teacher, comment, sourceType, addedDate, percentage
+        )
     }
 
     private fun normalizeAdditionalDate(raw: String): String {
@@ -482,6 +514,9 @@ class LibrusGradesRepository(
     }
 
     private fun JsonObject.string(key: String): String? = (this[key] as? JsonPrimitive)?.content
+
+    private fun JsonObject.number(key: String): Double? =
+        string(key)?.replace(',', '.')?.toDoubleOrNull()
 
     private fun JsonObject.personName(): String {
         val first = string("FirstName").orEmpty()
