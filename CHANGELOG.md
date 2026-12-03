@@ -1,10 +1,11 @@
 # Changelog
 
-## [Unreleased]
+## [0.1.26] - 2026-12-03
 
 - Present grades as a subject-by-subject table with chronological horizontal grade values and a detail dialog for date, category, semester, teacher, and comment.
 - Clarify Settings labels for the latest Librus data update and MojaSzkola app update check; remove the repeated child name from the settings summary.
 - Remove remaining count badges from the grades and homework/tests page headers.
+- Bump Android `versionName` to `0.1.26` and `versionCode` to `28`.
 
 ## [0.1.25] - 2026-12-03
 
@@ -45,17 +46,11 @@
 - Move synchronization diagnostics exclusively to Settings and collapse the details until the user expands the card; top-align the dashboard/settings content.
 - Bump Android `versionName` to `0.1.21` and `versionCode` to `23`.
 
-## [Unreleased]
-
-- Move the “Мій простір” header above the child/account selector in Settings.
-- Compact the app-update section to the installed version and one check button; show update availability and APK size in a result dialog, and remove the redundant installer button while keeping automatic installer launch.
-
-
 ## [0.1.20] - 2026-12-02
 
 - Renew idle Librus Synergia sessions through the `/refreshToken` flow before foreground sync; verify the returned `oauth_token`, persist rotated auth cookies, discard expired cookies individually during restore, and retry one mid-sync 401 without immediately forcing password login.
 - Add structured synchronization diagnostics with stable three-digit codes, account/module context, user-facing explanations, and safe technical details. Show detected problems in the dashboard without exposing credentials, cookies, URLs, or response bodies.
-- Compact the timetable header: remove duplicate headings, combine the lesson count with the page title, and place week dates and navigation controls in one row to leave more screen space for lessons.
+- Compact the timetable header: remove duplicate headings, combine the lesson count with the page title, and place week dates and navigation controls in one row to leave more screen space.
 - Bump Android `versionName` to `0.1.20` and `versionCode` to `22`.
 
 ## [0.1.18] - 2026-12-02
