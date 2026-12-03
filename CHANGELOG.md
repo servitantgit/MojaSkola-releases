@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.25] - 2026-12-03
+
+- Collapse synchronization freshness into one latest-update timestamp in Settings, with per-section timestamps available on demand.
+- Bump Android `versionName` to `0.1.25` and `versionCode` to `27`.
+
 ## [0.1.24] - 2026-12-03
 
 - Show one latest synchronization timestamp in settings and move per-section freshness timestamps into expandable details.
