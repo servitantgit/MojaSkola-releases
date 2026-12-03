@@ -2,6 +2,8 @@
 
 ## [0.1.24] - 2026-12-03
 
+- Show one latest synchronization timestamp in settings and move per-section freshness timestamps into expandable details.
+
 - Remove the overview metric cards with lesson, homework, and grade counts to reclaim vertical space.
 
 - Simplify the overview lesson card to one prominent status line, removing the duplicate lesson-count headline.
