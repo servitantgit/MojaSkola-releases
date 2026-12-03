@@ -9,6 +9,7 @@
 
 ## [Unreleased]
 
+- Color numeric grade percentages consistently across the overview, grades table, and grade details: 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green; symbolic/descriptive grades keep the theme-neutral style.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03

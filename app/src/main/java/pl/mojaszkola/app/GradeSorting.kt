@@ -38,3 +38,13 @@ internal fun sortGradesOldestFirst(grades: List<LibrusGrade>): List<LibrusGrade>
         }.thenBy { parseGradeDate(it.addedDate) ?: LocalDate.MAX }
             .thenBy { it.id }
     )
+
+/**
+ * Returns an integer percentage only for plain numeric grades in the 0–100 range.
+ * Symbolic and descriptive Librus grades intentionally remain unclassified.
+ */
+internal fun gradePercentage(value: String): Int? {
+    val normalized = value.trim().removeSuffix("%").trim()
+    if (!normalized.matches(Regex("\\d{1,3}"))) return null
+    return normalized.toIntOrNull()?.takeIf { it in 0..100 }
+}

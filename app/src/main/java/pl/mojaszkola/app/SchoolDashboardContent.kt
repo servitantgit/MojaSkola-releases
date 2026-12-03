@@ -310,9 +310,10 @@ private fun OverviewContent(
                 if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 Row(Modifier.fillMaxWidth().clickable { onOpenTab(2) }.padding(vertical = 11.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                    Box(Modifier.size(42.dp).background(MaterialTheme.colorScheme.secondaryContainer, RoundedCornerShape(14.dp)),
+                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
+                    Box(Modifier.size(42.dp).background(gradeBackground, RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center) {
-                        Text(grade.value.ifBlank { "—" }, color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        Text(grade.value.ifBlank { "—" }, color = gradeForeground,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -540,6 +541,16 @@ private fun TimetableContent(
     }
 }
 @Composable
+private fun gradeColors(value: String): Pair<Color, Color> = when (gradePercentage(value)) {
+    in 0..20 -> Color(0xFFFFE1E1) to Color(0xFFB3261E)
+    in 21..40 -> Color(0xFFFFE8D6) to Color(0xFF9A4D00)
+    in 41..60 -> Color(0xFFFFF4C2) to Color(0xFF775B00)
+    in 61..80 -> Color(0xFFDDF1FF) to Color(0xFF075985)
+    in 81..100 -> Color(0xFFDDF5E4) to Color(0xFF166534)
+    else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+}
+
+@Composable
 private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
     var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
     var selectedGrade by remember { mutableStateOf<LibrusGrade?>(null) }
@@ -612,17 +623,18 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 sortGradesOldestFirst(items).forEach { grade ->
+                                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
                                     Box(
                                         Modifier.width(48.dp)
                                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                                            .background(MaterialTheme.colorScheme.surface)
+                                            .background(gradeBackground)
                                             .clickable { selectedGrade = grade }
                                             .padding(horizontal = 4.dp, vertical = 12.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             grade.value.ifBlank { "—" },
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = gradeForeground,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
@@ -640,7 +652,18 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     selectedGrade?.let { grade ->
         AlertDialog(
             onDismissRequest = { selectedGrade = null },
-            title = { Text("${grade.subject.ifBlank { "Оцінка" }} · ${grade.value.ifBlank { "—" }}") },
+            title = {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(grade.subject.ifBlank { "Оцінка" }, modifier = Modifier.weight(1f))
+                    val (gradeBackground, gradeForeground) = gradeColors(grade.value)
+                    Box(
+                        Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(grade.value.ifBlank { "—" }, color = gradeForeground, fontWeight = FontWeight.Bold)
+                    }
+                }
+            },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Text("Дата: ${grade.date.ifBlank { "Не вказано" }}")

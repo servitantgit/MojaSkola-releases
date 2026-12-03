@@ -67,6 +67,24 @@ class GradeSortingTest {
         assertEquals(listOf("newer", "older"), sortGradesNewestFirst(grades).map { it.id })
     }
 
+
+    @Test fun mapsNumericGradePercentagesToTheirExactBands() {
+        val cases = listOf(
+            "0" to 0, "20" to 20, "21" to 21, "40" to 40,
+            "41" to 41, "60" to 60, "61" to 61, "80" to 80,
+            "81" to 81, "100" to 100, " 75% " to 75
+        )
+        cases.forEach { (value, expected) ->
+            assertEquals(expected, gradePercentage(value))
+        }
+    }
+
+    @Test fun leavesNonPercentageAndOutOfRangeGradesUnclassified() {
+        listOf("", "+", "5-", "bardzo dobrze", "-1", "101", "4.5", "50,5%").forEach { value ->
+            assertEquals(null, gradePercentage(value))
+        }
+    }
+
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
         id = id,
         value = "5",
