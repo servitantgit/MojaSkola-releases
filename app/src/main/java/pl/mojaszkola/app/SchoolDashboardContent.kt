@@ -203,8 +203,6 @@ private fun OverviewContent(
     Column(verticalArrangement = Arrangement.spacedBy(17.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("ТВІЙ ШКІЛЬНИЙ ПРОСТІР", color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text("Привіт, $firstName! 👋", style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.onBackground)
                 Text(date.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.bodySmall,
@@ -246,15 +244,6 @@ private fun OverviewContent(
                         style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 }
             }
-        }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OverviewMetricCard(Modifier.weight(1f), "📚", todayLessons.size.toString(), "уроків сьогодні",
-                Color(0xFFE9EDFF), Color(0xFF5368E8)) { onOpenTab(1) }
-            OverviewMetricCard(Modifier.weight(1f), "✏️", homeworkOnly.size.toString(), "домашніх завдань",
-                Color(0xFFFFF0E5), Color(0xFFE58A4B)) { onOpenTab(3) }
-            OverviewMetricCard(Modifier.weight(1f), "⭐", grades.size.toString(), "оцінок у щоденнику",
-                Color(0xFFE2F6EE), Color(0xFF319A78)) { onOpenTab(2) }
         }
 
         Row(Modifier.fillMaxWidth().background(
