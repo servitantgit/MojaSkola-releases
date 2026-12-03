@@ -7,9 +7,12 @@
 - Keep the MojaSzkola update-check button compact and show the installed version beneath it.
 - Bump Android `versionName` to `0.1.27` and `versionCode` to `29`.
 
-## [Unreleased]
+## [0.1.29] - 2026-12-03
 
 - Color numeric grade percentages consistently across the overview, grades table, and grade details: 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green; unclassified symbolic/descriptive grades use a neutral surface color, never the green secondary container.
+- Bump Android `versionName` to `0.1.29` and `versionCode` to `31`.
+
+## [Unreleased]
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03
