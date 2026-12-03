@@ -21,6 +21,7 @@
 - Calculate point-grade color percentages from Librus `GradeValue` and category `ValueTo` metadata; do not infer percentages from ordinary or descriptive grade labels.
 
 ## [Unreleased]
+- Display numeric grades without insignificant trailing decimal zeroes; keep original values unchanged for storage and percentage coloring.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03
