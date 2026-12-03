@@ -549,7 +549,6 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
     val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap()
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader("Мої оцінки", "Успіхи з усіх навчальних предметів", "⭐")
         SectionHeading("Оцінки за предметами")
         FilterChip(
             selected = onlyCurrentWorkWeek,
@@ -699,9 +698,6 @@ private fun HomeworkContent(
     )
     val title = if (selectedKind == "homework") "Домашні завдання" else "Контрольні"
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader(if (selectedKind == "homework") "Час навчатися!" else "Перевір себе!",
-            if (selectedKind == "homework") "Усі завдання в одному місці" else "Майбутні контрольні та тести",
-            if (selectedKind == "homework") "✏️" else "📝")
         SectionHeading("Домашні та контрольні")
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind == "exam") {
@@ -752,25 +748,6 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
             }
             if (item.teacher.isNotBlank()) Text("Учитель: ${item.teacher}", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@Composable
-internal fun PageHeader(title: String, subtitle: String, emoji: String) {
-    Row(Modifier.fillMaxWidth().background(
-        Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)),
-        RoundedCornerShape(22.dp)
-    ).padding(17.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f), RoundedCornerShape(17.dp)),
-            contentAlignment = Alignment.Center) {
-            Text(emoji, style = MaterialTheme.typography.headlineSmall)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

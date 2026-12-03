@@ -344,7 +344,6 @@ private fun MojaSzkolaApp(
                     Text("Завантаження локальних даних…")
                 } else if (authenticated) {
                     if (dashboardTab == 4) {
-                    PageHeader("Мій простір", "Профіль, дані та налаштування", "⚙️")
                     accounts.forEachIndexed { index, account ->
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),

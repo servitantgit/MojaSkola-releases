@@ -9,6 +9,8 @@
 
 ## [Unreleased]
 
+- Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
+
 ## [0.1.26] - 2026-12-03
 
 - Present grades as a subject-by-subject table with chronological horizontal grade values and a detail dialog for date, category, semester, teacher, and comment.
