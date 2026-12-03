@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.32] - 2026-12-03
+
+- Trim insignificant trailing zeroes from numeric grade labels without changing stored values or percentage coloring.
+- Bump Android `versionName` to `0.1.32` and `versionCode` to `34`.
+
 ## [0.1.27] - 2026-12-03
 
 - Present grades in a bordered subject-by-subject table with individual grade cells, chronological order, horizontal scrolling on narrow screens, and grade detail dialogs.
@@ -21,7 +26,6 @@
 - Calculate point-grade color percentages from Librus `GradeValue` and category `ValueTo` metadata; do not infer percentages from ordinary or descriptive grade labels.
 
 ## [Unreleased]
-- Display numeric grades without insignificant trailing decimal zeroes; keep original values unchanged for storage and percentage coloring.
 - Remove the decorative page-header banners from Grades, Homework, Tests, and Settings while retaining all section content and functionality.
 
 ## [0.1.26] - 2026-12-03
