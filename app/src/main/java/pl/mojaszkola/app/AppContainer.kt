@@ -47,6 +47,7 @@ import pl.mojaszkola.app.protocol.ProtocolUrlResolver
 import pl.mojaszkola.app.session.AndroidKeystoreSessionCipher
 import pl.mojaszkola.app.session.EncryptedSessionStore
 import pl.mojaszkola.app.session.LibrusAccountSessionFactory
+import pl.mojaszkola.app.session.LibrusCredentialStore
 import pl.mojaszkola.app.session.LibrusCookieSnapshotCodec
 import pl.mojaszkola.app.session.LibrusSessionPersistence
 import pl.mojaszkola.app.session.SharedPreferencesEncryptedValueStorage
@@ -87,6 +88,11 @@ class AppContainer(
     /** Factory for independent cookie jars and encrypted session stores per account. */
     val librusAccountSessionFactory: LibrusAccountSessionFactory by lazy {
         LibrusAccountSessionFactory(applicationContext)
+    }
+
+    /** Encrypted reusable credentials, isolated by the opaque account ID. */
+    private val librusCredentialStore: LibrusCredentialStore by lazy {
+        LibrusCredentialStore(applicationContext)
     }
 
     fun accountScopedModuleCache(accountId: LibrusAccountId): AccountScopedModuleCache =
@@ -380,6 +386,8 @@ class AppContainer(
                 throw error
             }
             librusAccountRegistry.add(login)
+            // Save only after OAuth succeeded; credentials never leave app-private storage.
+            librusCredentialStore.save(accountId, login, password)
             // Initial data uses the same sync path while retaining the account lock.
             initialSyncWeekStart?.let { runCatching { refreshAccountData(accountId.value, it) } }
             return accountId.value
@@ -439,6 +447,7 @@ class AppContainer(
         try {
             if (librusAccountRegistry.snapshot().accounts.none { it.accountId == accountId }) return
             logoutLibrusAccount(accountId)
+            librusCredentialStore.clear(id)
             val scoped = accountScopedModuleCache(id)
             listOf("timetable", "homework", "grades", "profile", "class").forEach(scoped::clearModule)
             accountRuntimes.remove(id)
@@ -591,12 +600,34 @@ class AppContainer(
         }
     }
 
+    /** Reauthenticates once using credentials saved after a previous successful manual login. */
+    private fun tryAutomaticLibrusReauthentication(accountId: LibrusAccountId): Boolean {
+        val credentials = librusCredentialStore.load(accountId) ?: return false
+        if (runCatching { LibrusAccountId.fromLogin(credentials.login) }.getOrNull() != accountId) {
+            librusCredentialStore.clear(accountId)
+            return false
+        }
+        return try {
+            accountCoordinator(accountId).login(credentials.login, credentials.password)
+            librusAccountRegistry.add(credentials.login)
+            true
+        } catch (_: pl.mojaszkola.app.protocol.LibrusLoginRejectedException) {
+            // Do not repeatedly submit a password Librus has explicitly rejected.
+            librusCredentialStore.clear(accountId)
+            false
+        } catch (_: Exception) {
+            // A transient network or protocol failure falls back to the existing login dialog.
+            false
+        }
+    }
+
     private fun refreshAccountData(
         accountId: String,
         weekStart: String,
         diagnostics: MutableList<SyncDiagnostic>? = null,
         sessionRetryCount: Int = 0,
-        skipSessionRefresh: Boolean = false
+        skipSessionRefresh: Boolean = false,
+        automaticLoginAttempted: Boolean = false
     ): AccountSyncOutcome {
         val diagnosticsStartIndex = diagnostics?.size ?: 0
         val id = LibrusAccountId.fromValue(accountId)
@@ -606,11 +637,20 @@ class AppContainer(
             diagnostics?.add(SyncDiagnosticCatalog.create(accountLabel, module, code, detail))
         }
         if (librusAccountRegistry.snapshot().accounts.firstOrNull { it.accountId == accountId }?.requiresLogin == true) {
+            if (!automaticLoginAttempted && tryAutomaticLibrusReauthentication(id)) {
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true)
+            }
             record("Авторизація", SyncDiagnosticCodes.SESSION_EXPIRED, "reason=flag_already_set")
             return AccountSyncOutcome.NeedsLogin
         }
         fun markRequiresLogin(module: String, detail: String? = null): AccountSyncOutcome {
             librusAccountRegistry.markRequiresLogin(accountId)
+            if (!automaticLoginAttempted && tryAutomaticLibrusReauthentication(id)) {
+                diagnostics?.let {
+                    while (it.size > diagnosticsStartIndex) it.removeAt(it.lastIndex)
+                }
+                return refreshAccountData(accountId, weekStart, diagnostics, sessionRetryCount, false, true)
+            }
             record(module, SyncDiagnosticCodes.SESSION_EXPIRED, detail)
             return AccountSyncOutcome.NeedsLogin
         }
