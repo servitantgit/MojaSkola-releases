@@ -2,6 +2,8 @@
 
 ## [0.1.24] - 2026-12-03
 
+- Simplify the overview lesson card to one prominent status line, removing the duplicate lesson-count headline.
+
 - Store each successfully authenticated Librus login and password locally as AES-256-GCM ciphertext protected by a dedicated Android Keystore key; credentials never leave the device.
 - Automatically reauthenticate a confirmed expired Librus session once using that account's saved credentials, then continue synchronization; retain the manual login fallback for missing, rejected, or unavailable credentials.
 - Retain saved credentials on logout and delete them when the account is permanently removed.

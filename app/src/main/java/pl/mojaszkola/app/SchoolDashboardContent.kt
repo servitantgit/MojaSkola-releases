@@ -225,24 +225,11 @@ private fun OverviewContent(
                     style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
                 Text(
                     when {
-                        todayLessons.isEmpty() -> "Твій день починається тут"
-                        lessonProgress.scheduledCount == 0 -> "Сьогодні занять немає"
-                        lessonProgress.inProgress != null && lessonProgress.upcoming.isNotEmpty() ->
-                            "Зараз урок · ще ${lessonProgress.upcoming.size} попереду"
-                        lessonProgress.upcoming.isNotEmpty() -> "Попереду ${lessonProgress.upcoming.size} уроків"
-                        lessonProgress.inProgress != null -> "Зараз триває урок"
-                        lessonProgress.completedCount > 0 -> "Уроки на сьогодні завершено"
-                        else -> "Сьогодні занять немає"
-                    },
-                    style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold
-                )
-                Text(
-                    when {
                         todayLessons.isEmpty() -> "Перевір розклад і завдання на цей тиждень."
                         lessonProgress.inProgress != null ->
                             "Зараз: ${lessonProgress.inProgress.subject}. " +
-                                if (lessonProgress.upcoming.isEmpty()) "Після нього можна відпочити."
-                                else "Після нього ще ${lessonProgress.upcoming.size} уроків."
+                                if (lessonProgress.upcoming.isEmpty()) "Після цього уроку можна відпочити."
+                                else "Далі ще ${lessonProgress.upcoming.size} уроки."
                         lessonProgress.upcoming.isNotEmpty() -> {
                             val next = lessonProgress.upcoming.first()
                             "Наступний урок: ${next.subject}" +
@@ -251,7 +238,7 @@ private fun OverviewContent(
                         lessonProgress.completedCount > 0 -> "Усі заплановані уроки вже минули. Час відпочити!"
                         else -> "Сьогодні немає активних занять."
                     },
-                    style = MaterialTheme.typography.bodySmall, color = Color(0xFFE9EBFF)
+                    style = MaterialTheme.typography.headlineSmall, color = Color.White, fontWeight = FontWeight.ExtraBold
                 )
                 Row(Modifier.padding(top = 4.dp).background(Color.White, RoundedCornerShape(13.dp))
                     .clickable { onOpenTab(1) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
