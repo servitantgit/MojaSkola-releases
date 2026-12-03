@@ -1,16 +1,13 @@
 # Changelog
 
+## [0.1.27] - 2026-12-03
+
+- Present grades in a bordered subject-by-subject table with individual grade cells, chronological order, horizontal scrolling on narrow screens, and grade detail dialogs.
+- Remove count badges from the grades and homework/tests page headers.
+- Keep the MojaSzkola update-check button compact and show the installed version beneath it.
+- Bump Android `versionName` to `0.1.27` and `versionCode` to `29`.
+
 ## [Unreleased]
-
-- Render grades in a bordered subject-by-subject table with individual grade cells; retain chronological order and grade detail dialogs.
-
-## [Unreleased]
-
-- Remove the optional count-badge element from page headers so grades, homework, and tests headers remain free of count badges.
-
-## [Unreleased]
-
-- Keep the MojaSzkola update-check button compact and show the installed app version directly beneath it in Settings.
 
 ## [0.1.26] - 2026-12-03
 
