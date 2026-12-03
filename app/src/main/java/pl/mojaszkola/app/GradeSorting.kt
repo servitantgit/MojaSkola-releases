@@ -26,3 +26,15 @@ private fun parseGradeDate(raw: String): LocalDate? {
         LocalDate.parse(value, DateTimeFormatter.ofPattern("dd.MM.uuuu", Locale.ROOT))
     }.getOrNull()
 }
+
+/**
+ * Sorts grades oldest-first for the subject-row table.
+ * Records without a usable grade or addition date remain at the end.
+ */
+internal fun sortGradesOldestFirst(grades: List<LibrusGrade>): List<LibrusGrade> =
+    grades.sortedWith(
+        compareBy<LibrusGrade> { grade ->
+            parseGradeDate(grade.date) ?: parseGradeDate(grade.addedDate) ?: LocalDate.MAX
+        }.thenBy { parseGradeDate(it.addedDate) ?: LocalDate.MAX }
+            .thenBy { it.id }
+    )

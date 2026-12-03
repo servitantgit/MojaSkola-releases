@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -80,7 +81,7 @@ internal fun SchoolDashboardContent(
             2 -> GradesContent(grades, gradesLoading, gradesStatus)
             3 -> HomeworkContent(homework, homeworkLoading, homeworkStatus, selectedHomeworkKind)
             4 -> AccountSettingsContent(
-                childName, restoredStatus, restoredLocally, profileStatus, classStatus,
+                restoredStatus, restoredLocally, profileStatus, classStatus,
                 dashboardFreshness, refreshingAll, onRefreshAll, syncDiagnostics, darkTheme, onDarkThemeChange
             )
         }
@@ -89,7 +90,6 @@ internal fun SchoolDashboardContent(
 
 @Composable
 private fun AccountSettingsContent(
-    childName: String,
     restoredStatus: String?,
     restoredLocally: Boolean,
     profileStatus: String?,
@@ -105,8 +105,6 @@ private fun AccountSettingsContent(
         if (syncDiagnostics.isNotEmpty()) SyncDiagnosticsCard(syncDiagnostics)
         Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Мій навчальний день", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            Text(childName.ifBlank { "Ім’я дитини не отримано" }, style = MaterialTheme.typography.titleMedium)
             Text(restoredStatus ?: if (restoredLocally) "Сесію відновлено локально. Дані можуть бути з кешу."
                 else "Відображаються збережені на пристрої дані.", style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -123,7 +121,7 @@ private fun AccountSettingsContent(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Останнє оновлення", fontWeight = FontWeight.SemiBold)
+                    Text("Останнє оновлення Librus", fontWeight = FontWeight.SemiBold)
                     Text(
                         latestUpdate?.let { formatFreshness(it) } ?: "Ще не оновлювалося",
                         style = MaterialTheme.typography.bodySmall,
@@ -543,11 +541,14 @@ private fun TimetableContent(
 @Composable
 private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: String?) {
     var onlyCurrentWorkWeek by remember { mutableStateOf(false) }
+    var selectedGrade by remember { mutableStateOf<LibrusGrade?>(null) }
     val today = LocalDate.now()
     val workWeek = currentWorkWeekRange(today)
     val visibleGrades = if (onlyCurrentWorkWeek) filterGradesAddedInCurrentWorkWeek(grades, today) else grades
+    val subjectRows = visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap()
+
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        PageHeader("Мої оцінки", "Успіхи з усіх навчальних предметів", "⭐", "${visibleGrades.size} оцінок")
+        PageHeader("Мої оцінки", "Успіхи з усіх навчальних предметів", "⭐")
         SectionHeading("Оцінки за предметами")
         FilterChip(
             selected = onlyCurrentWorkWeek,
@@ -566,40 +567,78 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         if (!loading && visibleGrades.isEmpty() && status.isNullOrBlank()) {
             EmptyState(if (onlyCurrentWorkWeek) "Цього навчального тижня оцінок не додано." else "Оцінок не знайдено.")
         }
-        visibleGrades.groupBy { it.subject.ifBlank { "Інший предмет" } }.toSortedMap().forEach { (subject, items) ->
+        if (subjectRows.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(38.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                            Text("📘", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
-                            Text("${items.size} оцінок", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Оцінка", Modifier.weight(0.22f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Тип / семестр", Modifier.weight(0.48f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("Дата", Modifier.weight(0.30f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text("Предмет", Modifier.width(124.dp), style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold)
+                        Text("Оцінки · від старих до нових", style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold)
                     }
                     HorizontalDivider()
-                    sortGradesNewestFirst(items).forEachIndexed { index, grade ->
+                    subjectRows.entries.forEachIndexed { index, (subject, items) ->
                         if (index > 0) HorizontalDivider()
-                        Row(Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(grade.value.ifBlank { "—" }, Modifier.weight(0.22f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Bold)
-                            Column(Modifier.weight(0.48f)) {
-                                Text(grade.category.ifBlank { grade.sourceType }, style = MaterialTheme.typography.bodySmall)
-                                if (grade.semester.isNotBlank()) Text(grade.semester, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                subject,
+                                Modifier.width(124.dp),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                sortGradesOldestFirst(items).forEach { grade ->
+                                    Box(
+                                        Modifier.background(
+                                            MaterialTheme.colorScheme.secondaryContainer,
+                                            RoundedCornerShape(10.dp)
+                                        ).clickable { selectedGrade = grade }.padding(horizontal = 12.dp, vertical = 9.dp)
+                                    ) {
+                                        Text(
+                                            grade.value.ifBlank { "—" },
+                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
                             }
-                            Text(grade.date.ifBlank { "—" }, Modifier.weight(0.30f), style = MaterialTheme.typography.bodySmall)
                         }
-                        if (grade.comment.isNotBlank()) Text("Коментар: ${grade.comment}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        if (grade.teacher.isNotBlank()) Text("Учитель: ${grade.teacher}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
             }
         }
+    }
+
+    selectedGrade?.let { grade ->
+        AlertDialog(
+            onDismissRequest = { selectedGrade = null },
+            title = { Text("${grade.subject.ifBlank { "Оцінка" }} · ${grade.value.ifBlank { "—" }}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("Дата: ${grade.date.ifBlank { "Не вказано" }}")
+                    Text("Тип: ${grade.category.ifBlank { grade.sourceType }}")
+                    if (grade.semester.isNotBlank()) Text("Семестр: ${grade.semester}")
+                    Text("Автор / учитель: ${grade.teacher.ifBlank { "Не вказано" }}")
+                    if (grade.comment.isNotBlank()) Text("Коментар: ${grade.comment}")
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedGrade = null }) { Text("Закрити") }
+            }
+        )
     }
 }
 
@@ -646,7 +685,7 @@ private fun HomeworkContent(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         PageHeader(if (selectedKind == "homework") "Час навчатися!" else "Перевір себе!",
             if (selectedKind == "homework") "Усі завдання в одному місці" else "Майбутні контрольні та тести",
-            if (selectedKind == "homework") "✏️" else "📝", "${selectedItems.size} записів")
+            if (selectedKind == "homework") "✏️" else "📝")
         SectionHeading("Домашні та контрольні")
         Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (selectedKind == "exam") {

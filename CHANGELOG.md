@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+- Present grades as a subject-by-subject table with chronological horizontal grade values and a detail dialog for date, category, semester, teacher, and comment.
+- Clarify Settings labels for the latest Librus data update and MojaSzkola app update check; remove the repeated child name from the settings summary.
+- Remove remaining count badges from the grades and homework/tests page headers.
+
 ## [0.1.25] - 2026-12-03
 
 - Collapse synchronization freshness into one latest-update timestamp in Settings, with per-section timestamps available on demand.

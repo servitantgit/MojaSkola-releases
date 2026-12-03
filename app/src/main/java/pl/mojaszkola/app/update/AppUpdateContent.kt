@@ -1,6 +1,7 @@
 package pl.mojaszkola.app.update
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,14 +20,16 @@ internal fun AppUpdateContent(
     checking: Boolean,
     onCheck: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Оновлення MojaSzkola", style = MaterialTheme.typography.titleMedium)
+        Card(Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Button(onClick = onCheck, enabled = !checking) {
-                Text(if (checking) "Перевірка…" else "Перевірити оновлення")
+                Text(if (checking) "Перевірка…" else "Перевірити оновлення MojaSzkola")
             }
             Text(
                 "Версія $currentVersion",
@@ -34,5 +37,6 @@ internal fun AppUpdateContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+    }
     }
 }

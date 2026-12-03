@@ -44,6 +44,20 @@ class GradeSortingTest {
         )
     }
 
+    @Test fun sortsGradesOldestFirstForSubjectTableAndKeepsUndatedLast() {
+        val grades = listOf(
+            grade("newest", "2026-12-02"),
+            grade("undated", ""),
+            grade("oldest", "2026-10-01"),
+            grade("middle", "2026-11-15")
+        )
+
+        assertEquals(
+            listOf("oldest", "middle", "newest", "undated"),
+            sortGradesOldestFirst(grades).map { it.id }
+        )
+    }
+
     @Test fun acceptsPolishDisplayDates() {
         val grades = listOf(
             grade("older", "01.11.2026"),
