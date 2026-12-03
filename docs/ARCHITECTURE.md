@@ -227,4 +227,4 @@ Cached fallback is explicitly marked on typed module success results via `fromCa
 
 ## Grade color classification
 
-Only point grades carry a percentage for color classification. The percentage is calculated from Librus `PointGrades.GradeValue` divided by the matching `PointGrades/Categories.ValueTo`; a plain numeric-looking display value is not assumed to be a percentage. Ordinary 1–6, symbolic, descriptive, free-text, and behaviour grades remain neutral unless Librus provides a verified point percentage. The color bands are 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green.
+Only point grades carry a percentage for color classification. The percentage is calculated from Librus `PointGrades.GradeValue` divided by the matching `PointGrades/Categories.ValueTo`; a plain numeric-looking display value is not assumed to be a percentage. Ordinary 1–6, symbolic, descriptive, free-text, and behaviour grades use a fixed neutral gray unless Librus provides a verified point percentage. The color bands are 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green.

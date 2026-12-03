@@ -547,7 +547,7 @@ private fun gradeColors(grade: LibrusGrade): Pair<Color, Color> = when (gradePer
     in 41..60 -> Color(0xFFFFF4C2) to Color(0xFF775B00)
     in 61..80 -> Color(0xFFDDF1FF) to Color(0xFF075985)
     in 81..100 -> Color(0xFFDDF5E4) to Color(0xFF166534)
-    else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
+    else -> Color(0xFFE5E5E5) to Color(0xFF424242)
 }
 
 @Composable

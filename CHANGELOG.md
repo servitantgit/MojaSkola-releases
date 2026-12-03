@@ -12,6 +12,10 @@
 - Color numeric grade percentages consistently across the overview, grades table, and grade details: 0–20 red, 21–40 orange, 41–60 yellow, 61–80 light blue, and 81–100 green; unclassified symbolic/descriptive grades use a neutral surface color, never the green secondary container.
 - Bump Android `versionName` to `0.1.29` and `versionCode` to `31`.
 
+## [0.1.31] - 2026-12-03
+
+- Use a neutral gray for grades without a verified point percentage so unclassified grades are not rendered blue.
+
 ## [0.1.30] - 2026-12-03
 
 - Calculate point-grade color percentages from Librus `GradeValue` and category `ValueTo` metadata; do not infer percentages from ordinary or descriptive grade labels.
