@@ -2,6 +2,7 @@ package pl.mojaszkola.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
@@ -569,47 +570,62 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
         }
         if (subjectRows.isNotEmpty()) {
             Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Предмет", Modifier.width(124.dp), style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold)
-                        Text("Оцінки · від старих до нових", style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold)
-                    }
-                    HorizontalDivider()
-                    subjectRows.entries.forEachIndexed { index, (subject, items) ->
-                        if (index > 0) HorizontalDivider()
-                        Row(
-                            Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Box(
+                            Modifier.width(124.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            Text("Предмет", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        }
+                        Box(
+                            Modifier.weight(1f).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
                         ) {
                             Text(
-                                subject,
-                                Modifier.width(124.dp),
-                                style = MaterialTheme.typography.bodySmall,
-                                fontWeight = FontWeight.SemiBold
+                                "Оцінки · від старих до нових",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold
                             )
+                        }
+                    }
+                    subjectRows.entries.forEach { (subject, items) ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier.width(124.dp).border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                    .padding(horizontal = 8.dp, vertical = 12.dp)
+                            ) {
+                                Text(
+                                    subject,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                             Row(
                                 Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                                horizontalArrangement = Arrangement.spacedBy(0.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 sortGradesOldestFirst(items).forEach { grade ->
                                     Box(
-                                        Modifier.background(
-                                            MaterialTheme.colorScheme.secondaryContainer,
-                                            RoundedCornerShape(10.dp)
-                                        ).clickable { selectedGrade = grade }.padding(horizontal = 12.dp, vertical = 9.dp)
+                                        Modifier.width(48.dp)
+                                            .border(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .clickable { selectedGrade = grade }
+                                            .padding(horizontal = 4.dp, vertical = 12.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             grade.value.ifBlank { "—" },
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.SemiBold,
                                             maxLines = 1
                                         )
                                     }
