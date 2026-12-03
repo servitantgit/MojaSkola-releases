@@ -229,7 +229,7 @@ private fun OverviewContent(
                         lessonProgress.inProgress != null ->
                             "Зараз: ${lessonProgress.inProgress.subject}. " +
                                 if (lessonProgress.upcoming.isEmpty()) "Після цього уроку можна відпочити."
-                                else "Далі ще ${lessonProgress.upcoming.size} уроки."
+                                else "Далі ще ${lessonCountPhrase(lessonProgress.upcoming.size)}."
                         lessonProgress.upcoming.isNotEmpty() -> {
                             val next = lessonProgress.upcoming.first()
                             "Наступний урок: ${next.subject}" +
@@ -720,6 +720,17 @@ private fun EmptyState(text: String) {
     Card(Modifier.fillMaxWidth()) {
         Text(text, Modifier.padding(14.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+private fun lessonCountPhrase(count: Int): String {
+    val lastTwoDigits = count % 100
+    val noun = when {
+        lastTwoDigits in 11..14 -> "уроків"
+        count % 10 == 1 -> "урок"
+        count % 10 in 2..4 -> "уроки"
+        else -> "уроків"
+    }
+    return "$count $noun"
 }
 
 private fun formatDay(raw: String): String {
