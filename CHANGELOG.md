@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- Keep the MojaSzkola update-check button compact and show the installed app version directly beneath it in Settings.
+
 ## [0.1.26] - 2026-12-03
 
 - Present grades as a subject-by-subject table with chronological horizontal grade values and a detail dialog for date, category, semester, teacher, and comment.
