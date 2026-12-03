@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.24] - 2026-12-03
+
+- Store each successfully authenticated Librus login and password locally as AES-256-GCM ciphertext protected by a dedicated Android Keystore key; credentials never leave the device.
+- Automatically reauthenticate a confirmed expired Librus session once using that account's saved credentials, then continue synchronization; retain the manual login fallback for missing, rejected, or unavailable credentials.
+- Retain saved credentials on logout and delete them when the account is permanently removed.
+- Add account-bound credential encryption and fallback behavior; Android unit tests and release build validation passed in GitHub Actions.
+- Bump Android `versionName` to `0.1.24` and `versionCode` to `26`.
+
 ## [0.1.23] - 2026-12-03
 
 - Add safe synchronization diagnostics distinguishing an existing login-required flag, missing/corrupt/incomplete session snapshots, and confirmed `/Me` authorization failure after token refresh.
@@ -22,7 +30,6 @@
 
 ## [Unreleased]
 
-- Store each successfully authenticated Librus login and password locally as AES-256-GCM ciphertext protected by a dedicated Android Keystore key; automatically reauthenticate confirmed expired sessions and retain the manual login fallback. Credentials are removed with the account and are never sent to Cloudflare.
 - Move the “Мій простір” header above the child/account selector in Settings.
 - Compact the app-update section to the installed version and one check button; show update availability and APK size in a result dialog, and remove the redundant installer button while keeping automatic installer launch.
 
