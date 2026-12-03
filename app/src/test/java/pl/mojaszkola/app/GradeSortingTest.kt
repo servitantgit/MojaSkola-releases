@@ -76,6 +76,23 @@ class GradeSortingTest {
         assertEquals(null, gradePercentage(grade("point", "2026-12-01").copy(percentage = 101.0)))
     }
 
+    @Test fun removesOnlyInsignificantDecimalZeroesFromGradeLabels() {
+        val cases = listOf(
+            "0.00" to "0",
+            "1.00" to "1",
+            "87.00" to "87",
+            "100.0" to "100",
+            "100." to "100",
+            "9.50" to "9.5",
+            "9,25" to "9.25",
+            "5+" to "5+",
+            "bardzo dobry" to "bardzo dobry"
+        )
+        cases.forEach { (input, expected) ->
+            assertEquals(expected, formatGradeValue(input))
+        }
+    }
+
     private fun grade(id: String, date: String, addedDate: String = "") = LibrusGrade(
         id = id,
         value = "5",
