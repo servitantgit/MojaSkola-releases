@@ -741,7 +741,7 @@ private fun HomeworkItemCard(item: LibrusHomework, past: Boolean = false) {
 }
 
 @Composable
-internal fun PageHeader(title: String, subtitle: String, emoji: String, badge: String? = null) {
+internal fun PageHeader(title: String, subtitle: String, emoji: String) {
     Row(Modifier.fillMaxWidth().background(
         Brush.linearGradient(listOf(MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.surfaceVariant)),
         RoundedCornerShape(22.dp)
@@ -755,12 +755,6 @@ internal fun PageHeader(title: String, subtitle: String, emoji: String, badge: S
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        badge?.let {
-            Box(Modifier.background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp)).padding(horizontal = 9.dp, vertical = 7.dp)) {
-                Text(it, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary)
-            }
         }
     }
 }
