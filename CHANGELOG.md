@@ -2,6 +2,8 @@
 
 ## [0.1.24] - 2026-12-03
 
+- Remove the overview metric cards with lesson, homework, and grade counts to reclaim vertical space.
+
 - Simplify the overview lesson card to one prominent status line, removing the duplicate lesson-count headline.
 
 - Store each successfully authenticated Librus login and password locally as AES-256-GCM ciphertext protected by a dedicated Android Keystore key; credentials never leave the device.
