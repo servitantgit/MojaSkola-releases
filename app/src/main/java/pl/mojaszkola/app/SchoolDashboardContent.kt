@@ -547,7 +547,7 @@ private fun gradeColors(value: String): Pair<Color, Color> = when (gradePercenta
     in 41..60 -> Color(0xFFFFF4C2) to Color(0xFF775B00)
     in 61..80 -> Color(0xFFDDF1FF) to Color(0xFF075985)
     in 81..100 -> Color(0xFFDDF5E4) to Color(0xFF166534)
-    else -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
+    else -> MaterialTheme.colorScheme.surfaceVariant to MaterialTheme.colorScheme.onSurfaceVariant
 }
 
 @Composable
