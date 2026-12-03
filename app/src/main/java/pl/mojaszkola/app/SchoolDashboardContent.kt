@@ -55,6 +55,17 @@ import pl.mojaszkola.app.protocol.LibrusGrade
 import pl.mojaszkola.app.protocol.LibrusHomework
 import pl.mojaszkola.app.protocol.LibrusTimetableWeek
 
+/** Removes insignificant decimal zeroes from numeric grade labels without changing their value. */
+internal fun formatGradeValue(value: String): String {
+    val trimmed = value.trim()
+    if (!trimmed.matches(Regex("[+-]?\\d+(?:[.,]\\d*)?"))) return value
+    return trimmed.replace(',', '.')
+        .replace(Regex("(\\.\\d*?[1-9])0+$"), "$1")
+        .replace(Regex("\\.0+$"), "")
+        .removeSuffix(".")
+}
+
+
 @Composable
 internal fun SchoolDashboardContent(
     restoredStatus: String?, restoredLocally: Boolean,
@@ -313,7 +324,7 @@ private fun OverviewContent(
                     val (gradeBackground, gradeForeground) = gradeColors(grade)
                     Box(Modifier.size(42.dp).background(gradeBackground, RoundedCornerShape(14.dp)),
                         contentAlignment = Alignment.Center) {
-                        Text(grade.value.ifBlank { "—" }, color = gradeForeground,
+                        Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground,
                             style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold)
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -633,7 +644,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            grade.value.ifBlank { "—" },
+                                            formatGradeValue(grade.value).ifBlank { "—" },
                                             color = gradeForeground,
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
@@ -660,7 +671,7 @@ private fun GradesContent(grades: List<LibrusGrade>, loading: Boolean, status: S
                         Modifier.background(gradeBackground, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(grade.value.ifBlank { "—" }, color = gradeForeground, fontWeight = FontWeight.Bold)
+                        Text(formatGradeValue(grade.value).ifBlank { "—" }, color = gradeForeground, fontWeight = FontWeight.Bold)
                     }
                 }
             },
