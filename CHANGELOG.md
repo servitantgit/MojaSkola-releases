@@ -22,6 +22,7 @@
 
 ## [Unreleased]
 
+- Store each successfully authenticated Librus login and password locally as AES-256-GCM ciphertext protected by a dedicated Android Keystore key; automatically reauthenticate confirmed expired sessions and retain the manual login fallback. Credentials are removed with the account and are never sent to Cloudflare.
 - Move the “Мій простір” header above the child/account selector in Settings.
 - Compact the app-update section to the installed version and one check button; show update availability and APK size in a result dialog, and remove the redundant installer button while keeping automatic installer launch.
 
