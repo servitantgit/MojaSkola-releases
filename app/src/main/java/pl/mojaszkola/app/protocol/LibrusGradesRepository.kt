@@ -369,6 +369,12 @@ class LibrusGradesRepository(
             is JsonPrimitive -> teacherValue.content
             else -> ""
         }
+        val pointValue = if (sourceType == "point") item.number("GradeValue") else null
+        val maxPoints = categoryId?.let(pointCategoryMaxPoints::get)
+        val percentage = if (pointValue != null && maxPoints != null &&
+            maxPoints > 0.0 && pointValue >= 0.0 && pointValue <= maxPoints) {
+            pointValue / maxPoints * 100.0
+        } else null
         val id = item.string("Id")?.let { "librus-$sourceType-$it" }
             ?: "librus-$sourceType-" + java.net.URLEncoder.encode(
                 listOf(subject, date, rawValue, category).joinToString("|"), Charsets.UTF_8.name()
