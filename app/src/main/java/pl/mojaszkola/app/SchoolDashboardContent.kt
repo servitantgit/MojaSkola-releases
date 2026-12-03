@@ -115,13 +115,40 @@ private fun AccountSettingsContent(
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             HorizontalDivider()
-            Text("Останнє оновлення", fontWeight = FontWeight.SemiBold)
-            listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
-                "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
-                val updatedAt = dashboardFreshness[key]
-                val freshnessText = if (updatedAt == null) "ще не оновлювалися" else formatFreshness(updatedAt)
-                Text("$label: $freshnessText", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            var freshnessExpanded by remember(dashboardFreshness) { mutableStateOf(false) }
+            val latestUpdate = dashboardFreshness.values.filterNotNull().maxOrNull()
+            Row(
+                Modifier.fillMaxWidth().clickable { freshnessExpanded = !freshnessExpanded },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Останнє оновлення", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        latestUpdate?.let { formatFreshness(it) } ?: "Ще не оновлювалося",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    if (freshnessExpanded) "Згорнути ▲" else "Подробиці ▼",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (freshnessExpanded) {
+                listOf("Профіль" to "profile", "Клас" to "class", "Розклад" to "timetable",
+                    "Оцінки" to "grades", "Завдання" to "homework").forEach { (label, key) ->
+                    val updatedAt = dashboardFreshness[key]
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(label, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            updatedAt?.let { formatFreshness(it) } ?: "Не оновлювалося",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             Button(onClick = onRefreshAll, enabled = !refreshingAll) {
                 Text(if (refreshingAll) "Оновлення…" else "Підтягнути з Librus")
