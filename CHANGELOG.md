@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Remove the optional count-badge element from page headers so grades, homework, and tests headers remain free of count badges.
+
+## [Unreleased]
+
 - Keep the MojaSzkola update-check button compact and show the installed app version directly beneath it in Settings.
 
 ## [0.1.26] - 2026-12-03
