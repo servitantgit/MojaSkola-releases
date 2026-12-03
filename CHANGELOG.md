@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Render grades in a bordered subject-by-subject table with individual grade cells; retain chronological order and grade detail dialogs.
+
+## [Unreleased]
+
 - Remove the optional count-badge element from page headers so grades, homework, and tests headers remain free of count badges.
 
 ## [Unreleased]
